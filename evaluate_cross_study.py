@@ -7,11 +7,12 @@ from sklearn.metrics import (
     f1_score, classification_report, confusion_matrix, 
     precision_recall_fscore_support, accuracy_score
 )
+from pathlib import Path
 import re
 import os
 import warnings
 warnings.filterwarnings('ignore')
-from llm.utils import clean_label_remove_temporal_context, setup_logger, determine_var_uri , canonical_var_key
+from src.utils import clean_label_remove_temporal_context, setup_logger , canonical_var_key
 
 logger = setup_logger('eval.log')
 
@@ -2565,11 +2566,15 @@ if __name__ == "__main__":
     
     args = parser.parse_args()
     
-    base_dir = "/Users/komalgilani/phd_projects/CohortVarLinker/data/output/cross_mapping"
-    ground_truth_file = "/Users/komalgilani/phd_projects/CohortVarLinker/data/ground_truth_pairs.xlsx"
-    output_dir = os.path.join(base_dir, "evaluation_results")
-    cohorts_dir = "/Users/komalgilani/phd_projects/CohortVarLinker/data/cross_mapping_article_data"
-    model_names = [args.single_model] if args.single_model else args.models
+
+
+    PROJECT_ROOT = Path(__file__).resolve().parent.parent
+    base_dir = PROJECT_ROOT / "data"
+
+    ground_truth_file = base_dir / "ground_truth_pairs.xlsx"
+    cohorts_dir = base_dir / "cross_mapping_article_data"
+    output_dir = base_dir / "evaluation_results"
+    model_names = [args.single_model] if args.single_model else args.models 
     modes = [args.single_mode] if args.single_mode else args.modes
     
     master_df, per_class_df = run_full_evaluation(

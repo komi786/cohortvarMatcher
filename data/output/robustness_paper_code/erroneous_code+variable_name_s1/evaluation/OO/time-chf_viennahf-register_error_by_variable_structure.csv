@@ -1,0 +1,4 @@
+structure_pattern,n_pairs,accuracy,over_harmonisation_rate,under_harmonisation_rate,severe_error_rate
+unclassified structure,75,0.613,0.0,0.387,0.227
+temporal-context mismatch,121,0.661,0.025,0.314,0.058
+"continuous--continuous, same unit",1,1.0,0.0,0.0,0.0

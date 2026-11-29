@@ -1,0 +1,13 @@
+source_study,target_study,src_var_raw,tgt_var_raw,correct class,domain,src_label_key,tgt_label_key,src_var,tgt_var
+time-chf,biostat-chf,EF,ECHO_QUAL1,partial match,measurement,left_ventricle_ejection_fraction_calculated,lvef_qualitative_assessment,EF,ECHO_QUAL1
+time-chf,biostat-chf,BLBB,BB_BS,partial match,drug_exposure,which_beta_blocker,betablocker_prescribed,BLBB,BB_BS
+time-chf,biostat-chf,HF,ecg_hr1,partial match,measurement,heart_frequency_during_echocardiography,heart_rate_ecg,HF,ecg_hr1
+time-chf,biostat-chf,Edema_01,PE_NY21,compatible match,condition_occurrence,edema_severity,peripheral_oedema_assessed,Edema_01,PE_NY21
+time-chf,biostat-chf,Rales_01,PE_PULCON1,partial match,condition_occurrence,rales,pulm._cong./oedema_with_rales/crackles,Rales_01,PE_PULCON1
+time-chf,biostat-chf,Death,Mdays,partial match,death,death_during_study_??end_of_study,days_till_death,Death,Mdays
+time-chf,biostat-chf,Hist_MI,CVRF_NY1,compatible match,condition_occurrence,history_of_any_myocardial_infarction,myocardial_infarction,Hist_MI,CVRF_NY1
+time-chf,biostat-chf,Aethylabusus,CVRF_NY9,compatible match,observation,history_of_alcohol_abuse_(yes/no),current_alcohol_use?,Aethylabusus,CVRF_NY9
+time-chf,biostat-chf,Recurr_stroke,CVRF_NY6,partial match,condition_occurrence,history_of_recurring_stroke_event_(more_than_1_stroke_in_history),stroke,Recurr_stroke,CVRF_NY6
+time-chf,biostat-chf,Gender,DEM_SEX,compatible match,person,gender,sex,Gender,DEM_SEX
+time-chf,biostat-chf,Kidney_disease,CVRF_NY15,compatible match,condition_occurrence,history_of_kidney_disease_y/n,renal_disease,Kidney_disease,CVRF_NY15
+time-chf,biostat-chf,@6MWT_distance,MWT6_NY21,partial match,observation,6mwt_(6_minute_walking_test)_distance_walked,did_the_patient_complete_the_6mwt,@6MWT_distance,MWT6_NY21

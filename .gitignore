@@ -201,3 +201,5 @@ data/studies_metadata.xlsx
 /data/cross_mapping_used_in_article
 /extra
 /data/output/paper_results/original_gt
+/data/robustness_inputs
+/data/output/robustness

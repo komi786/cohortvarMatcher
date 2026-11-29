@@ -1,0 +1,3 @@
+source_study,target_study,src_var_raw,tgt_var_raw,correct class,domain,src_label_key,tgt_label_key,src_var,tgt_var
+time-chf,aachen-hf,Kidney_disease,CKD,identical match,condition_occurrence,history_of_kidney_disease_y/n,history_of_chronic_kidney_disease,Kidney_disease,CKD
+time-chf,aachen-hf,Nierenerkrankungen,ckd,partial match,condition_occurrence,history_of_kidney_disease_y/n,history_of_chronic_kidney_disease,Nierenerkrankungen,ckd

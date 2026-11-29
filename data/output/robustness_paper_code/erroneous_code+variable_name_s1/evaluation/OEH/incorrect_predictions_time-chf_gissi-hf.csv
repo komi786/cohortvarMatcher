@@ -1,0 +1,63 @@
+source_study,target_study,src_var_raw,tgt_var_raw,src_var,tgt_var,src_label_key_gt,tgt_label_key_gt,correct class,predicted class,structure_pattern
+time-chf,gissi-hf,Hist_MI,PREIMA,hist_mi,preima,history_of_any_myocardial_infarction,acute_myocardial_infarction,compatible match,partial match,hierarchical concept relation
+time-chf,gissi-hf,Glucose,GLICEMIA,glucose,glicemia,glucose,glycemia_(mg/dl),compatible match,partial match,hierarchical concept relation
+time-chf,gissi-hf,antidepress,antidepr,antidepress,antidepr,uses_anyantidepressive_medication_use_y/n,antidepressants,compatible match,partial match,hierarchical concept relation
+time-chf,gissi-hf,Weight,PESOATT,weight,pesoatt,weight,weight_(kg),identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,BPsyst1,f3_PAS,bpsyst1,f3_pas,systolic_blood_pressure_(sbp)_in_recumbent_position,systolic_blood_pressure_(mmhg)_follow-up,identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,NYHA_class,NYHA,nyha_class,nyha,nyha_class_in_full_increments,nyha_class,compatible match,not applicable,unclassified structure
+time-chf,gissi-hf,DoseACEBL,DALTACE,doseacebl,daltace,dose_ace-inhibitor_expressed_as_%_of_target_dose,dose_other_ace-inhibitor_(mg),not applicable,partial match,"continuous--continuous, different unit"
+time-chf,gissi-hf,ast,last,ast,last,aspartate_aminotransferase_(ast),lower_of_reference_range_limit_ast_(u/l),not applicable,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,ast,uast,ast,uast,aspartate_aminotransferase_(ast),upper_limit_of_reference_range_ast_(u/l),not applicable,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,weight1,f3_pesoatt,weight1,f3_pesoatt,weight,weight_(kg)_follow-up,identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,lvedv,voldia,lvedv,voldia,left_ventricular_end_diastolic_volume,end_diastolic_volume,identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,lvesv,volsis,lvesv,volsis,left_ventricular_end_systolic_volume,end_systolic_volume,identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,hstnt_v3,v2_hstnt,hstnt_v3,v2_hstnt,high-sensitivity_troponin_t_(hstnt),cardiac_troponin_t_high_sensitivity_follow-up,identical match,not applicable,unclassified structure
+time-chf,gissi-hf,alt,ualt,alt,ualt,alanine_transaminase(alt),upper_limit_of_reference_range_alt_(u/l),not applicable,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,alt,lalt,alt,lalt,alanine_transaminase(alt),lower_limit_of_reference_range_alt_(u/l),not applicable,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,bpdiaststanding,pad,bpdiaststanding,pad,diastolic_blood_pressure_(dbp)_in_standing_position,diastolic_blood_pressure_(mmhg),not applicable,identical match,"continuous--continuous, same unit"
+time-chf,gissi-hf,bpsyststanding,pas,bpsyststanding,pas,systolic_blood_pressure_(sbp)_in_standing_position,systolic_blood_pressure_(mmhg),not applicable,identical match,"continuous--continuous, same unit"
+time-chf,gissi-hf,datemiyear,apreima,datemiyear,apreima,date_myocardial_infarction_year_diagnosis,year_acute_myocardial_infarction_(if_acute_myocardial_infarction=yes),partial match,identical match,"continuous--continuous, same unit"
+time-chf,gissi-hf,causeofheartfailure,descausc,causeofheartfailure,descausc,cause_of_heart_failure,type_of_other_heart_failure_cause,not applicable,partial match,multiclass--qualitative
+time-chf,gissi-hf,bnp3_reached,v2_nt_probnp,bnp3_reached,v2_nt_probnp,bnp_target_in_bnp_guided_arm_reached_reached,pro-brain_natriuretic_peptide_follow-up,not applicable,partial match,continuous--binary transformation
+time-chf,gissi-hf,icdyear,predefib,icdyear,predefib,icd_(implanted_cardiac_defibrilator)_year_of_implantation,implantable_defibrillator,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,pm01,ritmopm,pm01,ritmopm,having_a_pacemaker,rhythm_from_pacemaker,not applicable,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,hrecg,ritmopm,hrecg,ritmopm,heart_rhythm_on_ecg,rhythm_from_pacemaker,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,dcmyear,cardmega,dcmyear,cardmega,dilated_cardiomyopathy_year_diagnosis,cardiomegaly,not applicable,partial match,continuous--binary transformation
+time-chf,gissi-hf,dateptcamonth,preangio,dateptcamonth,preangio,date_percutaneous_coronary_intervention_month,coronary_angioplasty,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,dateptcayear,preangio,dateptcayear,preangio,date_percutaneous_coronary_intervention_year,coronary_angioplasty,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,pci,mpreangi,pci,mpreangi,percutaneous_coronary_intervention,month_coronary_angioplasty_(only_if_coronary_angioplasty=yes),partial match,not applicable,unclassified structure
+time-chf,gissi-hf,dateptcamonth,mpreangi,dateptcamonth,mpreangi,date_percutaneous_coronary_intervention_month,month_coronary_angioplasty_(only_if_coronary_angioplasty=yes),partial match,not applicable,unclassified structure
+time-chf,gissi-hf,la_overbelasting_12,f6_ipervent,la_overbelasting_12,f6_ipervent,left_atrial_overload_on_ecg,left_ventricular_hypertrophy_follow_up,not applicable,partial match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,criterium_p_v1_a_18,f7_ipervent,criterium_p_v1_a_18,f7_ipervent,left_atrial_overload_on_ecg,left_ventricular_hypertrophy_follow_up,not applicable,partial match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,pci,prebyp,pci,prebyp,percutaneous_coronary_intervention,coronary_artery_bypass_graft,not applicable,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,oak_bl,asa,oak_bl,asa,oral_anticoagulation_medication_y/n,acetylsalicylic_acid,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,aspirin_bl,anticoag,aspirin_bl,anticoag,aspirin_taken_y/n,oral_anticoagulants,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,frequentie,fc,frequentie,fc,frequency,heart_rate_(bpm)_(bpm),identical match,partial match,"continuous--continuous, same unit"
+time-chf,gissi-hf,Edema1,f3_edemperi,edema1,f3_edemperi,edema_severity,peripheral_edema_severity_follow-up,compatible match,not applicable,unclassified structure
+time-chf,gissi-hf,nsar,fans,nsar,fans,non_steriodal_anti_inflammatory_drug_use_y/n,non-steroidal_anti-inflammatory_agent_(fans),compatible match,not applicable,unclassified structure
+time-chf,gissi-hf,lvh,ipervent,lvh,ipervent,lvh_criterium_reached_on_ecg,left_ventricular_hypertrophy,partial match,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,death_ep,causa,death_ep,causa,death_without_cancer-related_death_part_of_primary_endpoint,death_cause,partial match,not applicable,temporal-context mismatch
+time-chf,gissi-hf,death_cardiac,causa,death_cardiac,causa,death_cardiac,death_cause,partial match,not applicable,temporal-context mismatch
+time-chf,gissi-hf,death_cv,causa,death_cv,causa,death_cardiovascular_(includes_stroke)_??end_of_study,death_cause,partial match,not applicable,temporal-context mismatch
+time-chf,gissi-hf,bltora,altdiu,bltora,altdiu,torasemide_indicated,other_diuretics,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,rales_01,rantomed,rales_01,rantomed,rales,mid-apical_pulmonary_rales,partial match,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,rales_01,rantobas,rales_01,rantobas,rales,basal_pulmonary_rales,partial match,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,afib_bl,prefa,afib_bl,prefa,atrial_fibrillation_during_echocardiography_y/n,paroxysmal_atrial_fibrillation,not applicable,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,block,latobb,block,latobb,nodal_block_on_ecg,bundle_branch_block_side,not applicable,partial match,binary--multiclass granularity mismatch
+time-chf,gissi-hf,otherhd,mesedia,otherhd,mesedia,other_heart_disease_y/n,month_first_diagnosis_of_hf,not applicable,partial match,continuous--binary transformation
+time-chf,gissi-hf,avblock,bbranca,avblock,bbranca,av-block_during_echocardiography_y/n,bundle_branch_block,not applicable,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,LinkerVorhof_12,f6_IPERVENT,linkervorhof_12,f6_ipervent,left_atrium_dimension,left_ventricular_hypertrophy_follow_up,not applicable,partial match,continuous--binary transformation
+time-chf,gissi-hf,qrsas,descano,qrsas,descano,qrs-axis,type_of_other_ecg_abnormality,partial match,identical match,qualitative--qualitative
+time-chf,gissi-hf,qt,durqrs,qt,durqrs,qt-time,qrs_length_(msec),not applicable,identical match,"continuous--continuous, same unit"
+time-chf,gissi-hf,lvot,valfe,lvot,valfe,left_ventricular_outflow_tract_dimension,value_of_left_ventricular_ejection_fraction_(lvef)(%),not applicable,compatible match,"continuous--continuous, different unit"
+time-chf,gissi-hf,lvot,voldia,lvot,voldia,left_ventricular_outflow_tract_dimension,end_diastolic_volume,not applicable,compatible match,"continuous--continuous, different unit"
+time-chf,gissi-hf,hwdiast,voldia,hwdiast,voldia,posterior_wall_thickness_during_diastole,end_diastolic_volume,not applicable,compatible match,"continuous--continuous, different unit"
+time-chf,gissi-hf,s4,tertono,s4,tertono,4th_heart_sound_present_heartauscultation_y/n,third_sound,not applicable,compatible match,"binary--binary, equivalent value set"
+time-chf,gissi-hf,pci,preangio,pci,preangio,percutaneous_coronary_intervention,coronary_angioplasty,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,cvi01,prearter,cvi01,prearter,history_of_mild_cerebrovascular_disease_(0_vs_1-2-3)_y/n,transient_ischemic_attack,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,digadjbl,digitale,digadjbl,digitale,digoxin_adjustment,digitalis,not applicable,partial match,hierarchical concept relation
+time-chf,gissi-hf,pvd,desflux,pvd,desflux,pulmonary_valve_peak_diastolic_velocity,redistributed_pulmonary_venous_flow,not applicable,partial match,continuous--binary transformation
+time-chf,gissi-hf,derived_eGFR_CKD_EPI,derived_eGFR_CKD_EPI,derived_egfr_ckd_epi,derived_egfr_ckd_epi,derived_egfr_ckd_epi,derived_egfr_ckd_epi,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,AS,STENAO,as,stenao,aortic_stenosis,aortic_stenosis,partial match,not applicable,unclassified structure
+time-chf,gissi-hf,QinIII,IMAONDEQ,qiniii,imaondeq,q-wave_present_in_lead_iii,new_q_waves_in_absence_of_informations_about_symptoms_and_markers_(if_reason_for_hospitalization_is_myocardial_infarction),not applicable,partial match,temporal-context mismatch
+time-chf,gissi-hf,Hist_MI,IMAECG,hist_mi,imaecg,history_of_any_myocardial_infarction,ecg_(if_reason_for_hospitalization_is_myocardial_infarction),not applicable,partial match,temporal-context mismatch

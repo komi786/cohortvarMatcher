@@ -1,0 +1,3 @@
+structure_pattern,n_pairs,accuracy,over_harmonisation_rate,under_harmonisation_rate,severe_error_rate
+temporal-context mismatch,151,0.689,0.272,0.04,0.166
+unclassified structure,103,0.971,0.0,0.029,0.019

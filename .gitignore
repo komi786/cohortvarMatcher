@@ -192,6 +192,7 @@ data/studies_metadata.xlsx
 /data/Updated_Dictionaries_23_10_2026
 /docs
 /data/oxigraph
+/data/vocab
 /data/oxigraph_backup_0.4.0
 /analysis/retriever/cutoff_ablation/
 /tests
@@ -203,3 +204,5 @@ data/studies_metadata.xlsx
 /data/output/paper_results/original_gt
 /data/robustness_inputs
 /data/output/robustness
+
+graph_nx.pkl.gz

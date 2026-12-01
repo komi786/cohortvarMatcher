@@ -196,3 +196,5 @@ data/studies_metadata.xlsx
 /analysis/adaptive_retrieval
 /tests
 /tests
+
+graph_nx.pkl.gz

@@ -934,7 +934,10 @@ class OmopGraphNX:
         # print(f"c1= {c1}")
         c2 = {c: c[:-2] for c in actual if c.endswith('_2')}
         # print(f"c2= {c2}")
-        all_df = pd.concat([df_e, loinc_df], ignore_index=True)
+        # "node only" rows declare a concept without any relationship (e.g. an
+        # iCARE4CVD custom code with no ancestor): it gets a node, never an edge.
+        node_df = df[df['relationship_id'] == 'node only']
+        all_df = pd.concat([df_e, loinc_df, node_df], ignore_index=True)
         fm = pd.concat([
             all_df[list[str](c1)].rename(columns=c1),
             all_df[list(c2)].rename(columns=c2),

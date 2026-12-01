@@ -398,49 +398,84 @@ def _athena_concepts(concept_file, ids):
     return pd.concat(keep).drop(columns='invalid_reason').set_index('concept_id')
 
 
-def build_icare_vocab(custom_codes_xlsx, concept_file, output_file):
+def build_icare_vocab(custom_vocab_csv, concept_file, output_file):
     """Write the iCARE4CVD relationship rows (cvd_vocab.csv) for the OMOP graph.
 
-    The curated workbook (sheet 'custom_codes_list') is the only source: each
-    custom code with an ancestor gives an 'is a' edge to that ancestor and the
-    inverse 'subsumes' edge. Codes without an ancestor have no edge and so do not
-    enter the graph. Name, code, domain and class of each ancestor come from the
-    given Athena release; a custom code takes the domain and class of its
-    ancestor. Ancestors that are invalid in that release are dropped.
+    custom_vocab_csv is the curated list of custom codes, one row per code and
+    parent (columns concept_id_1, concept_id_2, relationship_id, concept_name_1,
+    concept_domain_1, concept_class_1, concept_code_1; concept_id_2 empty when the
+    code has no parent). Each parent gives an 'is a' edge and the inverse
+    'subsumes' edge; name, code, domain and class of the parent come from the
+    given Athena release, and parents invalid in that release are dropped. Codes
+    without a valid parent still become graph nodes through a NODE_ONLY row.
     """
-    codes = pd.read_excel(custom_codes_xlsx, sheet_name='custom_codes_list', dtype=str)
-    codes.columns = [c.strip() for c in codes.columns]
-    codes['id'] = codes['Variable Concept OMOP ID'].str.strip()
-    codes['anc'] = codes['Ancestor OMOP ID'].str.strip().str.replace(r'\.0$', '', regex=True)
-    codes['code'] = codes['Variable Concept Code'].str.strip().str.replace(r'^icare:', '', regex=True)
-    codes['label'] = codes['Variable Concept Label'].str.strip().str.strip('"')
+    v = pd.read_csv(custom_vocab_csv, dtype=str)
+    v = v.apply(lambda c: c.str.strip())
+    linked = v[v['concept_id_2'].notna() & (v['concept_id_2'] != '')]
+    ath = _athena_concepts(concept_file, linked['concept_id_2'])
 
-    linked = codes[codes['anc'].notna() & (codes['anc'] != '')]
-    ath = _athena_concepts(concept_file, linked['anc'])
     rows, dropped = [], []
     for r in linked.itertuples():
-        if r.anc not in ath.index:
-            dropped.append((r.id, r.anc))
+        if r.concept_id_2 not in ath.index:
+            dropped.append((r.concept_id_1, r.concept_id_2))
             continue
-        a = ath.loc[r.anc]
-        c = [r.id, r.label, ICARE_VOCAB, a['domain_id'], a['concept_class_id'], r.code]
-        p = [r.anc, a['concept_name'], a['vocabulary_id'], a['domain_id'], a['concept_class_id'], a['concept_code']]
-        for (x, y, rel) in ((c, p, 'is a'), (p, c, 'subsumes')):
-            rows.append([x[0], y[0], rel, x[1], y[1], x[2], y[2], x[3], y[3], x[4], y[4], x[5], y[5]])
+        a = ath.loc[r.concept_id_2]
+        rel = (r.relationship_id or 'is a').lower()
+        inverse = {'is a': 'subsumes', 'maps to': 'mapped from'}.get(rel)
+        if inverse is None:
+            dropped.append((r.concept_id_1, r.concept_id_2, rel))
+            continue
+        c = [r.concept_id_1, r.concept_name_1, ICARE_VOCAB, r.concept_domain_1, r.concept_class_1, r.concept_code_1]
+        p = [r.concept_id_2, a['concept_name'], a['vocabulary_id'], a['domain_id'], a['concept_class_id'], a['concept_code']]
+        for (x, y, rr) in ((c, p, rel), (p, c, inverse)):
+            rows.append([x[0], y[0], rr, x[1], y[1], x[2], y[2], x[3], y[3], x[4], y[4], x[5], y[5]])
 
-    # Codes without a (valid) ancestor still become graph nodes: a NODE_ONLY row
-    # carries their metadata and creates no edge.
-    unlinked = codes[~codes['id'].isin({x[0] for x in rows})]
+    linked_ids = {x[0] for x in rows if x[2] in ('is a', 'maps to')}
+    unlinked = v.drop_duplicates('concept_id_1')
+    unlinked = unlinked[~unlinked['concept_id_1'].isin(linked_ids)]
     for r in unlinked.itertuples():
-        rows.append([r.id, r.id, NODE_ONLY, r.label, r.label, ICARE_VOCAB, ICARE_VOCAB,
-                     None, None, None, None, r.code, r.code])
+        rows.append([r.concept_id_1, r.concept_id_1, NODE_ONLY, r.concept_name_1, r.concept_name_1,
+                     ICARE_VOCAB, ICARE_VOCAB, r.concept_domain_1, r.concept_domain_1,
+                     r.concept_class_1, r.concept_class_1, r.concept_code_1, r.concept_code_1])
 
     out = pd.DataFrame(rows, columns=ICARE_COLUMNS).drop_duplicates()
     out.to_csv(output_file, index=False)
-    print(f"iCARE4CVD vocabulary: {len(codes)} custom codes, {len(linked) - len(dropped)} linked to an ancestor; "
-          f"{len(unlinked)} added as nodes without edges; "
-          f"{len(dropped)} with an ancestor invalid or unknown in this Athena release: {dropped}")
+    print(f"iCARE4CVD vocabulary: {v['concept_id_1'].nunique()} custom codes, {len(linked_ids)} linked to a parent; "
+          f"{len(unlinked)} added as nodes without edges; dropped links (parent invalid in this Athena "
+          f"release or unsupported relationship): {dropped}")
     return out
+
+
+BRIDGE_INVERSE = {'is a': 'subsumes', 'maps to': 'mapped from',
+                  'concept same_as to': 'concept same_as from'}
+
+
+def build_bridges(bridge_csv, concept_file):
+    """Curated links between standard Athena concepts (iCARE4CVD bridges).
+
+    bridge_csv has one row per pair (concept_id_1, concept_id_2, relationship_id);
+    relationship_id is 'is a', 'maps to' or 'concept same_as to'. These links come
+    from annotation differences seen across the cohorts (e.g. lying vs sitting blood
+    pressure, LOINC mass vs molar units, ATC class vs SNOMED class) and are not in
+    Athena. Each pair gives the relationship and its inverse; metadata comes from
+    the given Athena release and pairs with an invalid concept are dropped.
+    """
+    b = pd.read_csv(bridge_csv, dtype=str).apply(lambda c: c.str.strip())
+    ath = _athena_concepts(concept_file, set(b['concept_id_1']) | set(b['concept_id_2']))
+    rows, dropped = [], []
+    for r in b.itertuples():
+        inverse = BRIDGE_INVERSE.get(r.relationship_id)
+        if inverse is None or r.concept_id_1 not in ath.index or r.concept_id_2 not in ath.index:
+            dropped.append((r.concept_id_1, r.concept_id_2, r.relationship_id))
+            continue
+        x, y = ath.loc[r.concept_id_1], ath.loc[r.concept_id_2]
+        for (i, j, a, c, rel) in ((r.concept_id_1, r.concept_id_2, x, y, r.relationship_id),
+                                  (r.concept_id_2, r.concept_id_1, y, x, inverse)):
+            rows.append([i, j, rel, a['concept_name'], c['concept_name'], a['vocabulary_id'], c['vocabulary_id'],
+                         a['domain_id'], c['domain_id'], a['concept_class_id'], c['concept_class_id'],
+                         a['concept_code'], c['concept_code']])
+    print(f"Bridges: {len(b)} pairs, {len(rows)} rows; dropped (invalid concept or relationship): {dropped}")
+    return pd.DataFrame(rows, columns=ICARE_COLUMNS)
 
 
 if __name__ == "__main__":
@@ -448,7 +483,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Build concept_relationship_enriched.csv (input of the OMOP graph) "
                                              "from an Athena release and the iCARE4CVD custom codes.")
     ap.add_argument("--athena-dir", required=True, help="folder with the Athena CSV files (CONCEPT.csv, ...)")
-    ap.add_argument("--icare-xlsx", required=True, help="iCARE4CVD custom mapping codes workbook")
+    ap.add_argument("--icare-vocab", required=True, help="iCARE4CVD custom codes with parents (icare4cvd_vocab.csv)")
+    ap.add_argument("--bridges", help="curated links between standard concepts (icare4cvd_bridges.csv)")
     ap.add_argument("--out-dir", required=True)
     args = ap.parse_args()
     athena_vocab_dir, output_dir = args.athena_dir, args.out_dir
@@ -456,7 +492,10 @@ if __name__ == "__main__":
 
     # 1. iCARE4CVD custom vocabulary
     icare_file = f"{output_dir}/cvd_vocab.csv"
-    build_icare_vocab(args.icare_xlsx, f"{athena_vocab_dir}/CONCEPT.csv", icare_file)
+    icare_df = build_icare_vocab(args.icare_vocab, f"{athena_vocab_dir}/CONCEPT.csv", icare_file)
+    if args.bridges:
+        bridges_df = build_bridges(args.bridges, f"{athena_vocab_dir}/CONCEPT.csv")
+        pd.concat([icare_df, bridges_df], ignore_index=True).drop_duplicates().to_csv(icare_file, index=False)
     df_icare = load_dictionary(icare_file)
 
     # 2. SNOMED-ATC equivalence via RxNorm

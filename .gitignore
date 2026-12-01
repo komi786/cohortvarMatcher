@@ -206,3 +206,6 @@ data/studies_metadata.xlsx
 /data/output/robustness
 
 graph_nx.pkl.gz
+CLAUDE.md
+.claude/
+CLAUDE.local.md

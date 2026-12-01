@@ -377,87 +377,157 @@ def enrich_relationships_final(concept_file,cpt4_concepts, concept_syn_file, rel
     print(f"Enriched file saved as: {output_file}")
  
 
+ICARE_VOCAB = "icare4cvd"
+ICARE_COLUMNS = ["concept_id_1", "concept_id_2", "relationship_id",
+                 "concept_name_1", "concept_name_2",
+                 "concept_vocabulary_1", "concept_vocabulary_2",
+                 "concept_domain_1", "concept_domain_2",
+                 "concept_class_1", "concept_class_2",
+                 "concept_code_1", "concept_code_2"]
+
+
+def _athena_concepts(concept_file, ids):
+    """CONCEPT.csv rows for the given concept ids (valid concepts only)."""
+    ids = set(ids)
+    keep = []
+    for chunk in pd.read_csv(concept_file, sep='\t', dtype=str, quoting=csv.QUOTE_NONE, chunksize=1_000_000,
+                             usecols=['concept_id', 'concept_name', 'vocabulary_id', 'domain_id',
+                                      'concept_class_id', 'concept_code', 'invalid_reason']):
+        keep.append(chunk[chunk['concept_id'].isin(ids) & chunk['invalid_reason'].isna()])
+    return pd.concat(keep).drop(columns='invalid_reason').set_index('concept_id')
+
+
+def build_icare_vocab(custom_codes_xlsx, concept_file, previous_vocab_csv, output_file):
+    """Write the iCARE4CVD relationship rows (cvd_vocab.csv) for the OMOP graph.
+
+    Custom codes and their ancestor come from the curated workbook (sheet
+    'custom_codes_list'). Where the workbook gives no ancestor, the ancestor of
+    the previous cvd_vocab.csv is kept. Curated rows of the previous file that
+    do not involve a custom code (cross-vocabulary bridges) and its non-hierarchical
+    custom-code rows are kept. Names, codes, domains and classes of Athena
+    concepts are refreshed from the given release; rows pointing to concepts that
+    are invalid in that release are dropped.
+    """
+    codes = pd.read_excel(custom_codes_xlsx, sheet_name='custom_codes_list', dtype=str)
+    codes.columns = [c.strip() for c in codes.columns]
+    codes['id'] = codes['Variable Concept OMOP ID'].str.strip()
+    codes['anc'] = codes['Ancestor OMOP ID'].str.strip().str.replace(r'\.0$', '', regex=True)
+    codes['code'] = codes['Variable Concept Code'].str.strip().str.replace(r'^icare:', '', regex=True)
+    codes['label'] = codes['Variable Concept Label'].str.strip().str.strip('"')
+
+    prev = pd.read_csv(previous_vocab_csv, dtype=str).drop(columns=['Comment'], errors='ignore')
+    is_custom_1 = prev['concept_vocabulary_1'].str.lower() == ICARE_VOCAB
+    is_custom_2 = prev['concept_vocabulary_2'].str.lower() == ICARE_VOCAB
+    prev_isa = prev[is_custom_1 & (prev['relationship_id'].str.lower() == 'is a')]
+    prev_meta = prev[is_custom_1].drop_duplicates('concept_id_1').set_index('concept_id_1')
+
+    pairs = []
+    for r in codes.itertuples():
+        ancestors = [r.anc] if isinstance(r.anc, str) and r.anc else \
+            prev_isa.loc[prev_isa['concept_id_1'] == r.id, 'concept_id_2'].unique().tolist()
+        pairs += [(r.id, a) for a in ancestors]
+    pairs = pd.DataFrame(pairs, columns=['cid', 'anc']).drop_duplicates()
+
+    bridges = prev[~(is_custom_1 | is_custom_2)]
+    custom_other = prev[(is_custom_1 | is_custom_2) & ~prev['relationship_id'].str.lower().isin(['is a', 'subsumes'])]
+    custom_ids = set(codes['id'])
+    athena_ids = (set(pairs['anc']) | set(bridges['concept_id_1']) | set(bridges['concept_id_2'])
+                  | set(custom_other['concept_id_1']) | set(custom_other['concept_id_2'])) - custom_ids
+    ath = _athena_concepts(concept_file, athena_ids)
+
+    def side(cid):
+        if cid in custom_ids:
+            r = codes[codes['id'] == cid].iloc[0]
+            m = prev_meta.loc[cid] if cid in prev_meta.index else None
+            return dict(name=r['label'], vocab=ICARE_VOCAB, code=r['code'],
+                        domain=m['concept_domain_1'] if m is not None else None,
+                        cls=m['concept_class_1'] if m is not None else None)
+        if cid in ath.index:
+            a = ath.loc[cid]
+            return dict(name=a['concept_name'], vocab=a['vocabulary_id'], code=a['concept_code'],
+                        domain=a['domain_id'], cls=a['concept_class_id'])
+        return None
+
+    rows, dropped = [], []
+    def add(c1, c2, rel):
+        s1, s2 = side(c1), side(c2)
+        if s1 is None or s2 is None:
+            dropped.append((c1, c2, rel))
+            return
+        # A custom code without its own domain/class takes those of its Athena partner.
+        for a, b in ((s1, s2), (s2, s1)):
+            if a['vocab'] == ICARE_VOCAB:
+                a['domain'] = a['domain'] or b['domain']
+                a['cls'] = a['cls'] or b['cls']
+        rows.append([c1, c2, rel, s1['name'], s2['name'], s1['vocab'], s2['vocab'],
+                     s1['domain'], s2['domain'], s1['cls'], s2['cls'], s1['code'], s2['code']])
+
+    for r in pairs.itertuples():
+        add(r.cid, r.anc, 'is a')
+        add(r.anc, r.cid, 'subsumes')
+    for r in pd.concat([bridges, custom_other]).itertuples():
+        add(r.concept_id_1, r.concept_id_2, r.relationship_id)
+
+    out = pd.DataFrame(rows, columns=ICARE_COLUMNS).drop_duplicates()
+    out.to_csv(output_file, index=False)
+    no_anc = sorted(custom_ids - set(pairs['cid']))
+    print(f"iCARE4CVD vocabulary: {len(out)} rows, {out['concept_id_1'].isin(custom_ids).sum()} from custom codes; "
+          f"{len(no_anc)} custom codes without any ancestor (not linked in the graph); "
+          f"{len(dropped)} rows dropped (concept invalid or unknown in this Athena release)")
+    if dropped:
+        print("  dropped:", dropped)
+    return out
+
+
 if __name__ == "__main__":
-    
-    # Update these paths as needed
-    athena_vocab_dir = "../vocabulary_05082026"
-    output_dir = "/data"
-    
-    # 1. Load iCare4CVD
+    import argparse
+    ap = argparse.ArgumentParser(description="Build concept_relationship_enriched.csv (input of the OMOP graph) "
+                                             "from an Athena release and the iCARE4CVD custom codes.")
+    ap.add_argument("--athena-dir", required=True, help="folder with the Athena CSV files (CONCEPT.csv, ...)")
+    ap.add_argument("--icare-xlsx", required=True, help="iCARE4CVD custom mapping codes workbook")
+    ap.add_argument("--previous-icare", required=True,
+                    help="previous cvd_vocab.csv (ancestor fallback and curated bridge rows)")
+    ap.add_argument("--out-dir", required=True)
+    args = ap.parse_args()
+    athena_vocab_dir, output_dir = args.athena_dir, args.out_dir
+    os.makedirs(output_dir, exist_ok=True)
+
+    # 1. iCARE4CVD custom vocabulary
     icare_file = f"{output_dir}/cvd_vocab.csv"
-    if os.path.exists(icare_file):
-        df_icare = load_dictionary(icare_file)
-        print(df_icare.head(2))
-    else:
-        print("Warning: iCare4CVD vocabulary file not found. Proceeding without it.")
-        df_icare = pd.DataFrame() # Empty DF
-    
-   
-    # # # 2. Generate SNOMED-ATC Equivalence
+    build_icare_vocab(args.icare_xlsx, f"{athena_vocab_dir}/CONCEPT.csv", args.previous_icare, icare_file)
+    df_icare = load_dictionary(icare_file)
+
+    # 2. SNOMED-ATC equivalence via RxNorm
     add_snomed_atc_equivalence_viarxnorm_v1(
         concept_file=f"{athena_vocab_dir}/CONCEPT.csv",
-       
         concept_syn_file=f"{athena_vocab_dir}/CONCEPT_SYNONYM.csv",
         relationship_file=f"{athena_vocab_dir}/CONCEPT_RELATIONSHIP.csv",
         output_file=f"{output_dir}/concept_relationship_snomed_atc_equivalence_only.csv",
     )
-    
- 
-    
-    # 2b. Generate LOINC-SNOMED equivalence by composing through CPT-4.
-    # SNOMED - LOINC eq / LOINC - SNOMED eq are declared in RELATIONSHIP.csv but
-    # have zero instances in this release, so the direct bridge is unavailable.
-    # add_snomed_loinc_equivalence_via_cpt4(
-    #     concept_file=f"{athena_vocab_dir}/CONCEPT.csv",
-    #     concept_syn_file=f"{athena_vocab_dir}/CONCEPT_SYNONYM.csv",
-    #     relationship_file=f"{athena_vocab_dir}/CONCEPT_RELATIONSHIP.csv",
-    #     output_file=f"{output_dir}/concept_relationship_loinc_snomed_equivalence_only.csv",
-    # )
 
-    # 3. Enrich Relationships
+    # 3. Enrich relationships
     enrich_relationships_final(
         concept_file=f"{athena_vocab_dir}/CONCEPT.csv",
-        cpt4_concepts= f"{athena_vocab_dir}/CONCEPT_CPT4.csv",
+        cpt4_concepts=f"{athena_vocab_dir}/CONCEPT_CPT4.csv",
         concept_syn_file=f"{athena_vocab_dir}/CONCEPT_SYNONYM.csv",
         relationship_file=f"{athena_vocab_dir}/CONCEPT_RELATIONSHIP.csv",
         icarecvd_vocab_df=df_icare,
         output_file=f"{output_dir}/concept_relationship_enriched.csv",
     )
 
-    # 4. Final Combination Step (Merging the generated equivalence with the enriched file)
-    print("Combining Equivalence and Enriched files...")
+    # 4. Combine the SNOMED-ATC equivalence with the enriched file
     snomed_atc_df = pd.read_csv(f"{output_dir}/concept_relationship_snomed_atc_equivalence_only.csv", dtype=str)
-    # loinc_snomed_df = pd.read_csv(f"{output_dir}/concept_relationship_loinc_snomed_equivalence_only.csv", dtype=str)
     enrich_df = pd.read_csv(f"{output_dir}/concept_relationship_enriched.csv", dtype=str)
-    # print(f"enriched: {len(enrich_df):,}, snomed-atc: {len(snomed_atc_df):,}, loinc-snomed: {len(loinc_snomed_df):,}")
-
     combined_df = pd.concat([enrich_df, snomed_atc_df], axis=0, ignore_index=True)
-    # combined_df = enrich_df
-    # Deduplicate
-    before_dedup = len(enrich_df)
-    enrich_df.drop_duplicates(inplace=True)
+    before_dedup = len(combined_df)
+    combined_df.drop_duplicates(inplace=True)
     print(f"Removed {before_dedup - len(combined_df)} duplicates.")
-
-    # Remove rows with missing IDs or Vocabs
-    # REPLACE the dropna + notna block with a single filter:
     combined_df = combined_df[
         combined_df['concept_id_1'].notna() & combined_df['concept_id_2'].notna() &
         combined_df['concept_vocabulary_1'].notna() & (combined_df['concept_vocabulary_1'] != '') &
         combined_df['concept_vocabulary_2'].notna() & (combined_df['concept_vocabulary_2'] != '')
     ]
-    
-    # Final Save
-   
-    # combined_df = combined_df[
-    #     combined_df['concept_vocabulary_1'].notna() & (combined_df['concept_vocabulary_1'] != '') &
-    #     combined_df['concept_vocabulary_2'].notna() & (combined_df['concept_vocabulary_2'] != '')
-    # ]
-    print("Total rows in final enriched file after removing missing vocabularies")
-    print(f"{combined_df.head(5)}") 
-    unique_vocab_1 = combined_df['concept_vocabulary_1'].nunique()
-    unique_vocab_2 = combined_df['concept_vocabulary_2'].nunique()
-    print(f"Unique vocabularies in concept_vocabulary_1: {unique_vocab_1}")
-    print(f"Unique vocabularies in concept_vocabulary_2: {unique_vocab_2}")
+    print(f"Vocabularies: {combined_df['concept_vocabulary_1'].nunique()} / {combined_df['concept_vocabulary_2'].nunique()}; "
+          f"rows: {len(combined_df):,}")
     combined_df.to_csv(f"{output_dir}/concept_relationship_enriched.csv", index=False)
-    print(f"After removing missing vocabularies, final enriched file saved as: {output_dir}/concept_relationship_enriched.csv")
-   
+    print(f"Final enriched file saved as: {output_dir}/concept_relationship_enriched.csv")

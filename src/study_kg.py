@@ -317,21 +317,23 @@ def add_eligibility_criterion(g: Graph, row: pd.Series, study_uri: URIRef, proto
             g.add((dynamic_morbidity_uri, RDF.type, OntologyNamespaces.OBI.value.morbidity, metadata_graph))
             g.add((dynamic_morbidity_uri, RDFS.label, Literal(morbidity, datatype=XSD.string), metadata_graph)) 
             g.add((dynamic_morbidity_uri, OntologyNamespaces.CMEO.value.has_value, Literal(morbidity, datatype=XSD.string), metadata_graph))    
-    # add mixed sex quality of output population
-    mixed_sex_quality = URIRef(study_uri + "/mixed_sex")
-    g.add(( mixed_sex_quality, RDF.type, OntologyNamespaces.OBI.value.mixed_sex, metadata_graph))
-    g.add((output_population_uri, OntologyNamespaces.RO.value.has_characteristic, mixed_sex_quality, metadata_graph))
-    g.add((mixed_sex_quality,RDFS.label, Literal("mixed sex", datatype=XSD.string), metadata_graph))
-    g.add((mixed_sex_quality, OntologyNamespaces.CMEO.value.has_value, Literal(row["mixed sex"], datatype=XSD.string), metadata_graph))
+    # add mixed sex quality of output population (skipped when the cell is empty)
+    mixed_sex_value = str(row["mixed sex"]).strip() if pd.notna(row["mixed sex"]) else ""
+    if mixed_sex_value:
+        mixed_sex_quality = URIRef(study_uri + "/mixed_sex")
+        g.add(( mixed_sex_quality, RDF.type, OntologyNamespaces.OBI.value.mixed_sex, metadata_graph))
+        g.add((output_population_uri, OntologyNamespaces.RO.value.has_characteristic, mixed_sex_quality, metadata_graph))
+        g.add((mixed_sex_quality,RDFS.label, Literal("mixed sex", datatype=XSD.string), metadata_graph))
+        g.add((mixed_sex_quality, OntologyNamespaces.CMEO.value.has_value, Literal(mixed_sex_value, datatype=XSD.string), metadata_graph))
 
-    
-
-    # add age quality of output population
-    age_quality = URIRef(study_uri + "/age_distribution")
-    g.add((age_quality, RDF.type, OntologyNamespaces.OBI.value.age_distribution, metadata_graph))   
-    g.add((output_population_uri, OntologyNamespaces.RO.value.has_characteristic, age_quality, metadata_graph))
-    g.add((age_quality, RDFS.label, Literal("age distribution", datatype=XSD.string), metadata_graph))
-    g.add((age_quality, OntologyNamespaces.CMEO.value.has_value, Literal(row["age distribution"], datatype=XSD.string), metadata_graph))
+    # add age distribution of output population: a data item about the population (skipped when the cell is empty)
+    age_value = str(row["age distribution"]).strip() if pd.notna(row["age distribution"]) else ""
+    if age_value:
+        age_quality = URIRef(study_uri + "/age_distribution")
+        g.add((age_quality, RDF.type, OntologyNamespaces.OBI.value.age_distribution, metadata_graph))
+        g.add((age_quality, OntologyNamespaces.IAO.value.is_about, output_population_uri, metadata_graph))
+        g.add((age_quality, RDFS.label, Literal("age distribution", datatype=XSD.string), metadata_graph))
+        g.add((age_quality, OntologyNamespaces.CMEO.value.has_value, Literal(age_value, datatype=XSD.string), metadata_graph))
     
     g = add_inclusion_criterion(g, row, study_uri, eligibility_criterion_uri, metadata_graph)
     g = add_exclusion_criterion(g, row, study_uri, eligibility_criterion_uri, metadata_graph)
@@ -601,71 +603,45 @@ def reconstruct_metadata_graph(graph_uri, metadata_graph_path) -> None:
 
 
 def add_data_access_spec(study_name:str,  data_policy:list[str], data_modifier:list[str], disease_concept_code:str=None, disease_concept_label:str=None, disease_concept_omop_id:str =None, study_metadata_graph_file_path=None) -> None:
-    # Add DUO policy annotation to the study
-    # first we need to use study design execution uri for that specific study to check if it exists in the metadata graph
+    """Add DUO data use permissions and modifiers for a study that is already in the metadata graph."""
     study_uri = URIRef(OntologyNamespaces.CMEO.value + normalize_text(study_name))
     study_design_execution_uri = URIRef(study_uri + "/study_design_execution")
-    cohort_uri = URIRef(OntologyNamespaces.CMEO.value + normalize_text(study_name))
     metadata_graph = "https://w3id.org/CMEO/graph/studies_metadata"
     if not check_triple_exists(metadata_graph, study_design_execution_uri, RDF.type, OntologyNamespaces.OBI.value.study_design_execution):
-        # print("study doesn't exist in the metadata graph, cannot add DUO policy")
         return None
-    # in another elif we first check if policy assignment already exists for that study design execution
-    
-    else:
-        # print("study exists in the metadata graph, adding DUO policy")
-        create_policy_assignment(cohort_uri, study_design_execution_uri,metadata_graph, data_policy, data_modifier, disease_concept_code, disease_concept_label, disease_concept_omop_id,study_metadata_graph_file_path) 
+    add_data_use_permissions(study_uri, study_design_execution_uri, metadata_graph, data_policy, data_modifier, disease_concept_code, disease_concept_label, disease_concept_omop_id, study_metadata_graph_file_path)
 
 
+def add_data_use_permissions(study_uri:URIRef, study_design_execution_uri: URIRef, metadata_graph: str, data_policy:list[str], data_modifier:list[str], disease_concept_code:str=None, disease_concept_label:str=None, disease_concept_omop_id:str =None, study_metadata_graph_file_path=None) -> None:
+    """DUO data use permissions and modifiers are data items (IAO_0000027), so each one is linked
+    directly to the study it applies to with IAO 'is about'; no assignment process node is created."""
+    g = init_graph()
+    graph = URIRef(metadata_graph)
+    for policy in data_policy:
+        policy = policy.strip().lower()
+        policy_uri = URIRef(f"{study_uri}/data_use_permission/{normalize_text(policy)}")
+        g.add((policy_uri, RDF.type, OntologyNamespaces.DUO.value.data_use_permission, graph))
+        if policy in DUO_TERMS:
+            g.add((policy_uri, RDF.type, URIRef(DUO_TERMS[policy]), graph))
+        g.add((policy_uri, RDFS.label, Literal(policy, datatype=XSD.string), graph))
+        g.add((policy_uri, OntologyNamespaces.IAO.value.is_about, study_design_execution_uri, graph))
 
-def create_policy_assignment(cohort_uri:URIRef,study_design_execution_uri: URIRef, metadata_graph: URIRef, data_policy:list[str], data_modifier:list[str], disease_concept_code:str=None, disease_concept_label:str=None, disease_concept_omop_id:str =None, study_metadata_graph_file_path=None) -> None:
-        # we need to create create_policy_assignment process which is cmeo class
-        # all information should be included in existing metadata graph
-        
-               
-       
-   
-        
-        g = init_graph()
-        
-        policy_assignment_uri = URIRef(str(cohort_uri) + "/data_use_permission_assignment")
-        # check if policy assignment already exists
-        if check_triple_exists(metadata_graph, policy_assignment_uri, RDF.type, OntologyNamespaces.CMEO.value.data_use_permission_assignment):
-            # print(f"Policy assignment already exists for {study_design_execution_uri}, skipping creation.")
-            return None
-        g.add((policy_assignment_uri, RDF.type, OntologyNamespaces.CMEO.value.data_use_permission_assignment, cohort_uri))
-        for policy in data_policy:
-            policy = policy.strip().lower()
-            policy_uri = URIRef(f"{cohort_uri}/data_use_permission/{normalize_text(policy)}")
-            g.add((policy_uri, RDF.type, OntologyNamespaces.DUO.value.data_use_permission, cohort_uri))
-            if policy in DUO_TERMS:
-                g.add((policy_uri, RDF.type, URIRef(DUO_TERMS[policy]), cohort_uri))
-            g.add((policy_uri, RDFS.label, Literal(policy, datatype=XSD.string), cohort_uri))
-            g.add((policy_assignment_uri, OntologyNamespaces.OBI.value.has_specified_output, policy_uri, cohort_uri))
-            g.add((policy_uri, OntologyNamespaces.OBI.value.is_specified_output_of, policy_assignment_uri, cohort_uri))
-            g.add((policy_assignment_uri,  OntologyNamespaces.IAO.value.is_about, study_design_execution_uri, cohort_uri))
-            
-            if policy == "disease specific research" and disease_concept_code and disease_concept_label:
-                disease_concept_uri = create_code_uri(disease_concept_code, cohort_uri)
-                # print(disease_concept_uri)
-                g.add((policy_uri, OntologyNamespaces.IAO.value.is_about, disease_concept_uri, cohort_uri))
-                g.add((disease_concept_uri, RDFS.label, Literal(disease_concept_label, datatype=XSD.string), cohort_uri))
-                g.add((disease_concept_uri, OntologyNamespaces.CMEO.value.has_value, Literal(disease_concept_code, datatype=XSD.string), cohort_uri))
-                if disease_concept_omop_id:
-                    g.add((disease_concept_uri, OntologyNamespaces.IAO.value.denotes, Literal(disease_concept_omop_id, datatype=XSD.string), cohort_uri))
-                g.add((policy_uri, OntologyNamespaces.RO.value.has_specified_output, disease_concept_uri, cohort_uri))
-        for modifier in data_modifier:
-            modifier = modifier.strip().lower()
-            modifier_uri = URIRef(f"{cohort_uri}/data_use_modifier/{normalize_text(modifier)}")
-            # print(modifier_uri)
-            g.add((modifier_uri, RDF.type, OntologyNamespaces.DUO.value.data_use_modifier, cohort_uri))
-            if modifier in DUO_TERMS:
-                g.add((modifier_uri, RDF.type, URIRef(DUO_TERMS[modifier]), cohort_uri))
-            g.add((modifier_uri, RDFS.label, Literal(modifier, datatype=XSD.string), cohort_uri))
-            g.add((policy_assignment_uri, OntologyNamespaces.OBI.value.has_specified_output, modifier_uri, cohort_uri))
-            g.add((modifier_uri, OntologyNamespaces.OBI.value.is_specified_output_of, policy_assignment_uri, cohort_uri))
-        # print(f"Graph size after adding DUO policies: {len(g)}")
-        insert_graph_into_named_graph(g, metadata_graph, chunk_size=500)
-        # get all graph from triple store and save it as trig file
-        reconstruct_metadata_graph(graph_uri=metadata_graph, metadata_graph_path=study_metadata_graph_file_path)
+        if policy == "disease specific research" and disease_concept_code and disease_concept_label:
+            disease_concept_uri = create_code_uri(disease_concept_code, study_uri)
+            g.add((policy_uri, OntologyNamespaces.IAO.value.is_about, disease_concept_uri, graph))
+            g.add((disease_concept_uri, RDFS.label, Literal(disease_concept_label, datatype=XSD.string), graph))
+            g.add((disease_concept_uri, OntologyNamespaces.CMEO.value.has_value, Literal(disease_concept_code, datatype=XSD.string), graph))
+            if disease_concept_omop_id:
+                g.add((disease_concept_uri, OntologyNamespaces.IAO.value.denotes, Literal(disease_concept_omop_id, datatype=XSD.string), graph))
+    for modifier in data_modifier:
+        modifier = modifier.strip().lower()
+        modifier_uri = URIRef(f"{study_uri}/data_use_modifier/{normalize_text(modifier)}")
+        g.add((modifier_uri, RDF.type, OntologyNamespaces.DUO.value.data_use_modifier, graph))
+        if modifier in DUO_TERMS:
+            g.add((modifier_uri, RDF.type, URIRef(DUO_TERMS[modifier]), graph))
+        g.add((modifier_uri, RDFS.label, Literal(modifier, datatype=XSD.string), graph))
+        g.add((modifier_uri, OntologyNamespaces.IAO.value.is_about, study_design_execution_uri, graph))
+    insert_graph_into_named_graph(g, metadata_graph, chunk_size=500)
+    # get all graph from triple store and save it as trig file
+    reconstruct_metadata_graph(graph_uri=metadata_graph, metadata_graph_path=study_metadata_graph_file_path)
         

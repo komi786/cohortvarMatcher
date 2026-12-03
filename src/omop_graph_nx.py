@@ -8,9 +8,9 @@ from src.data_model import MappingRelation
 # LOINC_REQUIRED_AXES = ['component', 'system', 'time_aspect']
 # LOINC_IGNORABLE_AXES = ['property', 'method', 'scale_type', 'specimen']
 LOINC_REQUIRED_AXES = ["component", "time_aspect"]
-LOINC_DECISIVE_AXES = ["property"]
+LOINC_DECISIVE_AXES = ["property","scale_type"]
 LOINC_CONTEXT_AXES = ["system", "specimen"]
-LOINC_IGNORABLE_AXES = ["method", "scale_type"]
+LOINC_IGNORABLE_AXES = ["method"]
 CASE_SENSITIVE_CODE_VOCABS = frozenset({'ucum'})
 
 VOCAB_ALIASES = {

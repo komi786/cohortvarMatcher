@@ -344,7 +344,7 @@ class SPARQLQueryBuilder:
                             ?eligE a {T.eligibility_criterion} .
                             ?enrollE {T.executes} ?eligE .
                             ?enrollE {T.has_output} ?popE .
-                            ?popE {T.has_characteristic} ?age .
+                            ?age {T.is_about} ?popE .
                             ?age a {T.age_distribution} ; {T.has_value} ?age_val .
                         }}
 

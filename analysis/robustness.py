@@ -54,6 +54,7 @@ OUT = REPO / "data/output/robustness"
 RATE, SEEDS, MODEL = 0.15, (1, 2, 3), "biolord"
 SOURCE, TARGETS = "time-chf", ["aachen-hf", "gissi-hf", "viennahf-register", "biostat-chf"]
 MODES = {"OO": "G", "NE": "E", "OEH": "G+E"}
+GRAPH_VOCABS = {"SNOMED", "LOINC", "RXNORM", "ATC"}   # equivalent-code replacements limited to these
 
 
 def study_key(folder: str) -> str:
@@ -227,10 +228,12 @@ def load_maps() -> dict:
 
     ab = read("abbreviations")
     iu = read("implicit_units")
+    eq = read("equivalent_codes")
     return {
         "abbreviations": {(study_key(r["study"]), norm(r["variablename"])): (r["abbreviated_label"], r["abbreviation_only"])
                           for _, r in ab.iterrows() if r["abbreviated_label"].strip()},
-        "equivalent_codes": codes(read("equivalent_codes")),
+        # only vocabularies the OMOP graph contains; ICD is not in the Athena download and no dictionary uses it
+        "equivalent_codes": codes(eq[eq["new_vocabulary"].str.strip().str.upper().isin(GRAPH_VOCABS)]),
         "erroneous_codes": codes(read("erroneous_codes")),
         "implicit_units": {(study_key(r["study"]), norm(r["variablename"])): r["label_repeats_unit"].lower() == "true"
                            for _, r in iu.iterrows()},
@@ -529,7 +532,7 @@ def score(out: Path, changes: pd.DataFrame) -> pd.DataFrame:
     from src.utils import canonical_var_key
     ev.STUDY_FOLDER_ALIASES["gissi-hf-outcomes"] = "gissi-hf"
     labels = ev.load_dictionaries(str(DICTS))
-    done = changes[changes.applied]
+    done = changes[changes.applied.astype(bool)] if len(changes) else changes.reindex(columns=["study", "variablename"])
     perturbed = {}
     for folder, var in zip(done.study, done.variablename):
         key = study_key(folder)

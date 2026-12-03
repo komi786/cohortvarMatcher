@@ -346,6 +346,8 @@ _ONTOLOGY_TERM_IRIS = {
     "kurtosis": OBO + "STATO_0000178",  # kurtosis
     "chi_square_test_statistic": OBO + "STATO_0000030",  # Chi-Squared statistic
     "wilks_shapiro_test": OBO + "OBCS_0000013",  # test statistic (Shapiro-Wilk W)
+    "normality_test": OBO + "STATO_0000700",  # p-value (of the normality test; EDA reports it with the Shapiro-Wilk W)
+    "shapiro_wilk_test": OBO + "STATO_0000077",  # Shapiro-Wilk test (process; outputs the W statistic and the normality p-value)
     "frequency_distribution": OBO + "OBCS_0000068",  # frequency distribution
     "data_visualization_process": OBO + "OBI_0200111",  # data visualization
     "bar_chart": OBO + "STATO_0000166",  # bar chart
@@ -390,7 +392,18 @@ _ONTOLOGY_TERM_IRIS = {
     "age_group_inclusion_criterion": OBO + "OBI_0002555",  # age group inclusion criterion
     "health_status_inclusion_criterion": OBO + "OBI_0002453",  # health status inclusion criterion
     "surgical_procedure_history_exclusion_criterion": OBO + "CMEO_0000069",  # surgical procedure history exclusion criterion
-    "clinically_relevant_exposure_exclusion_criterion": OBO + "CMEO_0000070",  # clinical exposure exclusion criterion
+    "clinically_relevant_exposure_exclusion_criterion": OBO + "CMEO_0000070",  # medical exposure exclusion criterion
+    "need_for_surgery_exclusion_criterion": OBO + "CMEO_0000070",  # medical exposure exclusion criterion (scheduled intervention)
+    "sex_inclusion_criterion": OBO + "OBI_0002561",  # sex inclusion criterion
+    "use_of_medication_inclusion_criterion": OBO + "OBI_0002558",  # use of medication inclusion criterion
+    "hospital_patient_inclusion_criterion": OBO + "OBI_0002559",  # hospital patient inclusion criterion
+    "bmi_range_inclusion_criterion": OBO + "OBI_0002428",  # BMI range inclusion criterion
+    "clinically_relevant_exposure_inclusion_criterion": OBO + "OBI_0002455",  # clinically relevant exposure inclusion criterion
+    "bmi_range_exclusion_criterion": OBO + "CMEO_0000087",  # BMI range exclusion criterion
+    "limited_life_expectancy_exclusion_criterion": OBO + "CMEO_0000088",  # limited life expectancy exclusion criterion
+    "health_status_exclusion_criterion": OBO + "CMEO_0000089",  # health status exclusion criterion
+    "single_arm_cross_over_design": OBO + "OBI_0500003",  # cross over design
+    "age_distribution": OBO + "CMEO_0000090",  # age distribution
     "minimum_age_value_specification": OBO + "OBI_0002556",  # minimum age value specification
     "maximum_age_value_specification": OBO + "OBI_0002557",  # maximum age value specification
     "human_subject_enrollment": OBO + "OBI_0600004",  # human subject enrollment
@@ -458,8 +471,7 @@ _ONTOLOGY_TERM_IRIS = {
 
 # Names used in the code that have no ontology class. They resolve to CMEO_KG + name.
 _LOCAL_TERMS = {
-    "age_distribution", "bin_edges", "number_of_bins", "normality_test",
-    "data_use_permission_assignment", "has_omop_id",
+    "bin_edges", "number_of_bins",
 }
 
 # DUO terms by label, so DUO policies and modifiers get the real DUO class.
@@ -584,8 +596,8 @@ STUDY_TYPES = {
     "retrospective study design": term_iri("retrospective_study_design"),
     # no ontology class: KG-local
     "federated database": URIRef(CMEO_KG + "federated_database"),
-    "single arm cross over design": URIRef(CMEO_KG + "single_arm_cross_over_design"),
-    "single arm cross over randomized intervention": URIRef(CMEO_KG + "single_arm_cross_over_design"),
+    "single arm cross over design": term_iri("single_arm_cross_over_design"),
+    "single arm cross over randomized intervention": term_iri("single_arm_cross_over_design"),
 }
 
 

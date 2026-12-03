@@ -5,6 +5,7 @@ from rdflib import Graph,Literal, RDF, RDFS, URIRef, DC
 import pandas as pd
 from .config import settings
 import json
+import re
 from dataclasses import dataclass
 from .study_kg import update_metadata_graph
 from .utils import (
@@ -322,6 +323,7 @@ def add_variable_eda(g: Graph, var_uris: list[dict], cohort_uri: URIRef, eda_jso
                             g = add_outlier_count_by_z_score_to_graph(g, statistic_uri, eda.get('outliers (z)', None), cohort_uri)
                             g = add_normality_test_to_graph(g, statistic_uri, eda.get('normality test', None), cohort_uri)
                             g = add_wilks_shapiro_test_to_graph(g, statistic_uri, eda.get('w_test', None), cohort_uri)
+                            g = add_shapiro_wilk_test_process(g, statistic_uri, dataset_uri, cohort_uri)
                             g = add_standard_deviation_to_graph(g, statistic_uri, eda.get('std dev', None), cohort_uri)
                             g = add_mean_to_graph(g, statistic_uri, eda.get('mean', None), cohort_uri)
                             g = add_median_to_graph(g, statistic_uri, eda.get('median', None), cohort_uri)
@@ -626,14 +628,42 @@ def add_outlier_count_by_z_score_to_graph(g: Graph, statistic_uri: URIRef, outli
 
 # add normality test to the graph
 def add_normality_test_to_graph(g: Graph, statistic_uri: URIRef, normality_test: str, cohort_uri: URIRef) -> Graph:
+    """The EDA reports the normality result as text, e.g. 'p-value=0.0000 => non-normal'.
+    Only the p-value is stored, as a number; 'normal' / 'non-normal' follows from it.
+    'p-value=n/a => insufficient data' stores nothing."""
+    if normality_test is None or (not isinstance(normality_test, str) and pd.isna(normality_test)):
+        return g
+    match = re.search(r"p-value\s*=\s*([0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)", str(normality_test))
+    if not match:
+        return g
     return add_numeric_statistic_generic(
         g=g,
         statistic_uri=statistic_uri,
-        value=normality_test,
+        value=float(match.group(1)),
         stat_rdf_type=OntologyNamespaces.STATO.value.normality_test,
         uri_suffix="normality_test",
         cohort_uri=cohort_uri
     )
+
+
+def add_shapiro_wilk_test_process(g: Graph, statistic_uri: URIRef, dataset_uri: URIRef, cohort_uri: URIRef) -> Graph:
+    """Shapiro-Wilk test (STATO_0000077) as the planned process whose outputs are the W statistic
+    and the normality p-value. The EDA reports both together, so both are taken to come from this test.
+    Added only when at least one of the two outputs was written."""
+    outputs = [URIRef(f"{statistic_uri}/{suffix}") for suffix in ("wilks_shapiro_test", "normality_test")]
+    outputs = [o for o in outputs if next(g.quads((o, RDF.type, None, None)), None) is not None]
+    if not outputs:
+        return g
+    test_uri = URIRef(f"{statistic_uri}/shapiro_wilk_test")
+    g.add((test_uri, RDF.type, OntologyNamespaces.STATO.value.shapiro_wilk_test, cohort_uri))
+    g.add((test_uri, RDFS.label, Literal("shapiro wilk test", datatype=XSD.string), cohort_uri))
+    if dataset_uri is not None:
+        g.add((test_uri, OntologyNamespaces.OBI.value.has_specified_input, dataset_uri, cohort_uri))
+        g.add((dataset_uri, OntologyNamespaces.OBI.value.is_specified_input_of, test_uri, cohort_uri))
+    for output_uri in outputs:
+        g.add((test_uri, OntologyNamespaces.OBI.value.has_specified_output, output_uri, cohort_uri))
+        g.add((output_uri, OntologyNamespaces.OBI.value.is_specified_output_of, test_uri, cohort_uri))
+    return g
 
 
 # add wilks shapiro test to the graph

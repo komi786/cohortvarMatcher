@@ -2161,7 +2161,8 @@ def apply_rules(domain, mapping_relation, src_info, tgt_info):
 
 
 def get_member_studies(study_name: str) -> List[str]:
-    has_member, member_of = f"<{term_iri('has_member')}>", f"<{term_iri('member_of')}>"
+    """Studies whose design is part of this study's design, or that this study's design is part of."""
+    has_part, part_of = f"<{term_iri('has_part')}>", f"<{term_iri('part_of')}>"
     query = f"""PREFIX dc:   <http://purl.org/dc/elements/1.1/>
 
                     SELECT DISTINCT ?related_study
@@ -2169,23 +2170,14 @@ def get_member_studies(study_name: str) -> List[str]:
                     GRAPH <https://w3id.org/CMEO/graph/studies_metadata> {{
                         # anchor the index study
                         ?study_design  dc:identifier ?study_name.
-                        VALUES (?study_name) {{ ("{study_name}") }} 
-                        # membership in BOTH directions
-                        {{
-                        ?study_design {has_member} ?related_study .
-                        }} UNION {{
-                        ?related_study {has_member} ?study_design .
-                        }} UNION {{
-                         ?study_design {member_of} ?related_study .
-                        }} UNION {{
-                        ?related_study {member_of} ?study_design .
-                        }}
-                        # ensure the target is a study and not the same as the anchor
+                        VALUES (?study_name) {{ ("{study_name}") }}
+                        # parthood in both directions, between study designs only (not protocols)
+                        ?study_design ({has_part}|^{part_of}|{part_of}|^{has_part}) ?related_study .
+                        ?related_study dc:identifier ?related_name .
                         FILTER(?related_study != ?study_design)
                     }}
                     }}
-            """
-            
+            """            
     query_endpoint = SPARQLWrapper(settings.query_endpoint)
     query_endpoint.setReturnFormat(JSON)
     query_endpoint.setQuery(query)
@@ -2371,35 +2363,6 @@ def publish_graph_to_endpoint(g: Graph, graph_uri: str | None = None) -> bool:
         print(f"Failed to upload data: {response.status_code}, {response.text}")
     return response.ok
 
-def find_related_studies(study_name:str) -> list[str]:
-    has_part, part_of = f"<{term_iri('has_part')}>", f"<{term_iri('part_of')}>"
-    query = f"""
-
-    PREFIX dc:  <http://purl.org/dc/elements/1.1/>
-
-    SELECT DISTINCT ?parent_name
-    WHERE {{
-    GRAPH <https://w3id.org/CMEO/graph/studies_metadata> {{
-        VALUES (?q) { (study_name) }
-        ?design dc:identifier ?study_name .
-        FILTER(LCASE(STR(?study_name)) = LCASE(?q))
-
-        # Only true parents of the design (protocol is not linked this way)
-        ?design ({has_part}|{part_of}) ?parent_design .
-        ?parent_design dc:identifier ?parent_name .
-    }}
-    }}
-    """
-    sparql = SPARQLWrapper(settings.query_endpoint)
-    sparql.setReturnFormat(JSON)
-    sparql.setQuery(query)
-    results = sparql.query().convert()
-    
-    related_studies = []
-    if results['results']['bindings']:
-        for binding in results['results']['bindings']:
-            related_studies.append(binding['parent_name']['value'])
-    return related_studies
 def load_dictionary( filepath=None) -> pd.DataFrame:
         """Loads the input dataset."""
         if filepath.endswith('.sav'):

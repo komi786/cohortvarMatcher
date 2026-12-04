@@ -9,7 +9,8 @@ from pathlib import Path
 from collections import defaultdict
 from typing import Any
 from src.run import StudyMapper
-from src.variables_kg import process_variables_metadata_file
+from src.variables_kg import process_variables_metadata_file, STUDIES_GRAPH
+from rdflib import Dataset
 from src.study_kg import generate_studies_kg
 from src.constraints import CategoryMapper
 from src.embed_model import get_model
@@ -59,52 +60,39 @@ def create_study_metadata_graph(file_path, recreate=False):
 
 
 def create_cohort_specific_metadata_graph(dir_path, recreate=False):
+    """Build, save and publish the variable graph of every cohort folder in dir_path. A folder
+    holds one data dictionary (.csv/.xlsx) and optionally an EDA .json. Each cohort's links
+    from its study variable specification to its variables are added to the studies
+    metadata graph, in the store and in data/graphs/studies_metadata.trig."""
+    if not recreate:
+        return
+    graphs_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "graphs")
+    os.makedirs(graphs_dir, exist_ok=True)
+    studies_file = os.path.join(graphs_dir, "studies_metadata.trig")
+    studies = Dataset()
+    if os.path.exists(studies_file):
+        studies.parse(studies_file, format="trig")
+    studies_graph = studies.graph(STUDIES_GRAPH)
 
-    base_path = os.path.dirname(os.path.abspath(__file__))
-    if  recreate:
-        for cohort_folder in os.listdir(dir_path):
-            if cohort_folder.startswith('.'):  # Skip hidden files like .DS_Store
-                continue
-            cohort_path = os.path.join(dir_path, cohort_folder)
-            if os.path.isdir(cohort_path):
-                # ➊ Grab every file that ends with .csv, .xlsx or .json
-                patterns = ("*.csv", "*.xlsx", "*.json")
-                file_candidates: list[str] = []
-                for pat in patterns:
-                    file_candidates.extend(glob.glob(os.path.join(cohort_path, pat)))
-                cohort_metadata_file = None
-                eda_file = None
-                # ➋ Classify the candidates
-                for file in file_candidates:
-                    
-                    if file.lower().endswith((".csv", ".xlsx")):
-                        cohort_metadata_file = file
-                    # Optionally single out an EDA JSON
-                    # if os.path.basename(file).lower().startswith("eda") and file.lower().endswith(".json"):
-                    if os.path.basename(file) and file.lower().endswith(".json"):
-
-                        eda_file = file
-                # print(f"Processing cohort: {cohort_folder} at path: {cohort_path} for metadata file: {cohort_metadata_file}")
-                if cohort_metadata_file:
-
-                    g, cohort_id = process_variables_metadata_file(cohort_metadata_file, cohort_name=cohort_folder, eda_file_path=eda_file, study_metadata_graph_file_path=f"{base_path}/data/graphs/studies_metadata.trig")
-                    if g and len(g) > 0:
-                        if not os.path.exists(f"{base_path}/data/graphs"):
-                            os.makedirs(f"{base_path}/data/graphs")
-                        g.serialize(f"{base_path}/data/graphs/{cohort_id}_metadata.trig", format="trig")
-                        # print(f"Publishing graph for cohort: {cohort_id}")
-                        delete_existing_triples(
-                            get_cohort_mapping_uri(cohort_id)
-                        )
-                        publish_graph_to_endpoint(g)
-                    # else:
-                    #     print(f"Error processing metadata file for cohort: {cohort_folder}. There might be data validation errors in the file.")
-                
-            # else:
-            #     print(f"Skipping non-directory file: {cohort_folder}")
-            # print(f"Base path: {base_path}")
-    # else:
-    #     print("Recreate flag is set to False. Skipping processing of cohort metadata.")
+    for cohort_folder in sorted(os.listdir(dir_path)):
+        cohort_path = os.path.join(dir_path, cohort_folder)
+        if cohort_folder.startswith(".") or not os.path.isdir(cohort_path):
+            continue
+        files = sorted(glob.glob(os.path.join(cohort_path, "*")))
+        dictionary = next((f for f in files if f.lower().endswith((".csv", ".xlsx"))), None)
+        eda_file = next((f for f in files if f.lower().endswith(".json")), None)
+        if not dictionary:
+            continue
+        g, cohort_id = process_variables_metadata_file(dictionary, cohort_name=cohort_folder, eda_file_path=eda_file)
+        if not g or len(g) == 0:
+            continue
+        cohort_graph_uri = get_cohort_mapping_uri(cohort_id)
+        g.graph(cohort_graph_uri).serialize(os.path.join(graphs_dir, f"{cohort_id}_metadata.trig"), format="trig")
+        delete_existing_triples(cohort_graph_uri)
+        publish_graph_to_endpoint(g)                      # the cohort graph and its links in the studies graph
+        for triple in g.graph(STUDIES_GRAPH):
+            studies_graph.add(triple)
+    studies.serialize(studies_file, format="trig")
 
 
 def combine_all_mappings_to_json(source_study, target_studies, output_dir, json_path,
@@ -239,12 +227,12 @@ def load_study_variables(cohort_dir: str, study_name: str) -> list:
 
 
 def study_family(study: str) -> list[str]:
-    """Every study reachable from `study` through obi:has_member, itself first.
+    """Every study reachable from `study` through design parthood (bfo:has_part / part_of), itself first.
 
     get_member_studies() already looks both ways, so the family is the same set
     whichever member is named: study_family('gissi-hf') and
     study_family('gissi-hf_outcomes') both return the pair. The walk is a
-    closure rather than a single hop so a chain (A has_member B has_member C)
+    closure rather than a single hop so a chain (A has_part B has_part C)
     still collapses to one family.
     """
     family, queue = [study], [study]

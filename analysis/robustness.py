@@ -472,9 +472,8 @@ def run(test: str, seed: int, code_dir: Path, out_root: Path) -> pd.DataFrame:
     publish(generate_studies_kg(str(STUDIES)))
     for p in folders:
         eda = next((str(f) for f in p.glob("*.json") if f.name.lower().startswith("eda")), None)
-        g, _ = process_variables_metadata_file(str(sorted(p.glob("*.csv"))[0]), cohort_name=p.name, eda_file_path=eda,
-                                               study_metadata_graph_file_path=str(out / "studies_metadata.trig"))
-        if g is None or isinstance(g, Exception):
+        g, _ = process_variables_metadata_file(str(sorted(p.glob("*.csv"))[0]), cohort_name=p.name, eda_file_path=eda)
+        if g is None:
             raise RuntimeError(f"knowledge graph failed for {p.name}: {g!r}")
         publish(g)
 

@@ -1,5 +1,0 @@
-source_study,target_study,src_var_raw,tgt_var_raw,correct class,domain,src_label_key,tgt_label_key,src_var,tgt_var
-time-chf,biostat-chf,LVH,ECG_NY41,compatible match,measurement,lvh_criterium_reached_on_ecg,left_ventricular_hypertrophy_(lvh),LVH,ECG_NY41
-time-chf,biostat-chf,Hist_MI,CVRF_NY1,compatible match,condition_occurrence,history_of_any_myocardial_infarction,myocardial_infarction,Hist_MI,CVRF_NY1
-time-chf,biostat-chf,Kidney_disease,CVRF_NY15,compatible match,condition_occurrence,history_of_kidney_disease_y/n,renal_disease,Kidney_disease,CVRF_NY15
-time-chf,biostat-chf,@6MWT_distance,MWT6_NY21,partial match,observation,6mwt_(6_minute_walking_test)_distance_walked,did_the_patient_complete_the_6mwt,@6MWT_distance,MWT6_NY21

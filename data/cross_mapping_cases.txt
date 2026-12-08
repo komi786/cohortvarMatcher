@@ -88,7 +88,7 @@ Target: description: Angina Canadian Cardiovascular Society (CCS) class, concept
 
 ===== C18 ===== PARTIAL
 ## INPUT
-Source: description: Dose MRA (Spironolactone in mg, concepts: Spironolactone | Dosage, unit: mg, categories: []
+Source: description: Dose MRA (Spironolactone in mg), concepts: Spironolactone | Dosage, unit: mg, categories: []
 Target: description: MRA daily dosis in % of target dosis, concepts: Aldosterone antagonists | percentage target dose, unit: %, categories: []
 
 ===== C19 ===== PARTIAL
@@ -189,8 +189,8 @@ Target: description: diuretics, concepts: sulfonamides, plain, categories: [tora
 
 ===== C39 ===== COMPLETE
 ## INPUT
-Source: description: atrial fibrillation during echocardiography y/n , concepts: atrial fibrillation | echocardiography, categories: [0=no | 1=yes]
-Target: description: history of atrial fibrillation, concepts: atrial fibrillation, categories: [0=no | 1=yes]
+Source: description: atrial fibrillation during echocardiography y/n at baseline visit, concepts: atrial fibrillation | echocardiography, categories: [0=no | 1=yes]
+Target: description: history of atrial fibrillation at baseline visit, concepts: atrial fibrillation, categories: [0=no | 1=yes]
 
 
 ===== C40 ===== PARTIAL
@@ -276,7 +276,7 @@ Target: description: coronary angioplasty , concepts: percutaneous transluminal 
 Source: description: NT-proBNP, concepts: Natriuretic peptide.B prohormone N-Terminal [Mass/volume] in Serum or Plasma, unit: ng/L, categories: []
 Target: description: NTproBNP, concepts: Natriuretic peptide.B prohormone N-Terminal [Mass/volume] in Serum or Plasma, unit: pg/mL, categories: []
 
-===== C54 ===== COMPLETE
+===== C54 ===== PARTIAL
 ## INPUT
 Source: description: heart frequency during echocardiography , concepts: heart rate | echocardiography, unit: {counts}/min, categories: []
 Target: description: resting heart rate, concepts: heart rate, unit: /min, categories: []
@@ -329,8 +329,8 @@ Source: description: History of any myocardial infarction, concepts: Myocardial 
 Target: description: myocardial Infarction, concepts: Myocardial infarction, categories: [Y=yes|F=no]
 
 ===== C63 =====  COMPLETE
-Source: description: atrial fibrillation during ecg, concepts: ECG: atrial fibrillation, categories: [1=yes | 0=no]
-Target: description: history of atrial fibrillation , concepts: atrial fibrillation, categories:  [1=yes | 0=no]
+Source: description: atrial fibrillation during ecg at baseline time, concepts: ECG: atrial fibrillation, categories: [1=yes | 0=no]
+Target: description: history of atrial fibrillation at baseline time, concepts: atrial fibrillation, categories:  [1=yes | 0=no]
 
 ===== C64 =====  PARTIAL
 Source: description: history of allergies Y/N , concepts: H/O: multiple allergies, categories: [1=yes | 0=no]
@@ -413,10 +413,10 @@ Target: description: date of birth, concepts: date of birth, unit: dd/mm/yyyy, c
 ===== C80 =====  COMPATIBLE
 ## INPUT
 Source: description: Fasting Plasma Glucose >= 126 mg/dL , concepts:Plasma fasting glucose measurement, unit: , categories: [1=Yes | 2=No]
-Target: description: Diabetes Mellitus ,concepts: Type 2 diabetes mellitus, categories: [0=no | 1=yes]
+Target: description: Diabetes Mellitus ,concepts: diabetes mellitus, categories: [0=no | 1=yes]
 
 
-===== C81 ===== PARTIAL
+===== C81 ===== IMPOSSIBLE
 ## INPUT
-Source: description: Dose MRA (Spironolactone in mg), concepts: Spironolactone | Dosage, unit: mg, categories: []
-Target: description: MRA daily dosis in % of target dosis (spironolactone|eplerenone), concepts: Aldosterone antagonists | percentage target dose, unit: %, categories: []
+Source: description: estimated glomerular filtration rate using CG formula (eGFR-CG), concepts: Estimated creatinine clearance calculated using actual body weight Cockcroft-Gault formula, unit: mL/min/1.73m2, categories: []
+Target: description: estimated glomerular filtration rate (CKD-EPI), concepts: eGFR (estimated glomerular filtration rate) using creatinine Chronic Kidney Disease Epidemiology Collaboration equation per 1.73 square metres, unit: mL/min/1.73m2, categories: []

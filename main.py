@@ -257,7 +257,7 @@ if __name__ == '__main__':
     
     data_dir = PROJECT_ROOT / "data"
 
-    cohort_file_path = f"{data_dir}/cohorts/cross_mapping_used_in_article"
+    cohort_file_path = f"{data_dir}/Updated_Dictionaries_08_12_2026"
     cohorts_metadata_file = f"{data_dir}/studies_metadata.xlsx"
     output_dir = f"{data_dir}/output/cross_mapping"
 
@@ -271,74 +271,75 @@ if __name__ == '__main__':
     embedding_model, _ = get_model(model_name)     
     # llm_matcher = LocalLLMConceptMatcher(models=["llama3.3:70b", "llama3.1:latest"])
     vector_db, embedding_model = generate_studies_embeddings(cohort_file_path, "localhost", collection_name, model_name=model_name, embedding_mode=embedding_mode, recreate_db=True)
-    # source_study = "time-chf"
+    source_study = "time-chf"
     # target_studies = ["aachen-hf","biostat-chf", "viennahf-register", "gissi-hf", "tim-hf","check-hf"]
 
-    # source_study = "time-chf"
-    # target_studies = ["aachen-hf","gissi-hf","biostat-chf", "viennahf-register"]
-    # clear_all_caches()
-    # new_studies = []
-    # parent_to_members = defaultdict[Any, list](list)
-    # if select_relevant_studies:
-    #     for tstudy in target_studies:
-    #         member_studies = get_member_studies(tstudy)
-    #         parent_to_members.setdefault(tstudy, []).extend(member_studies)
-    #         new_studies.extend(member_studies)
-    # target_studies.extend(new_studies)
-    # print(f"connected studies: {parent_to_members}")
+    source_study = "time-chf"
+    target_studies = ["aachen-hf","gissi-hf","biostat-chf", "viennahf-register"]
+    clear_all_caches()
+    new_studies = []
+    parent_to_members = defaultdict[Any, list](list)
+    if select_relevant_studies:
+        for tstudy in target_studies:
+            member_studies = get_member_studies(tstudy)
+            parent_to_members.setdefault(tstudy, []).extend(member_studies)
+            new_studies.extend(member_studies)
+    target_studies.extend(new_studies)
+    print(f"connected studies: {parent_to_members}")
 
-    # omop_id_tracker = {} 
-    # # llm_models_used = ["litellm/gpt-oss:120b","gemini-3.1-flash-lite","openrouter/deepseek/deepseek-v4-flash:exacto"]
-    # # llm_model = "litellm/gpt-oss:120b" # running in openai with temp 0.5, top_p = 0.95 and thinking low
-    # llm_model = "litellm/qwen3.8-g2"
-    # # llm_model = None
-    # mapping_dict = {}  
-    # omop_graph = None if mapping_mode == MappingType.NE.value else OmopGraphNX(csv_file_path=settings.concepts_file_path)
-    # mapper = StudyMapper(
-    #      vector_db=vector_db,
-    #      vector_collection=collection_name,
-    #      embedding_model=embedding_model, 
-    #      omop_graph=omop_graph,
-    #      mapping_mode=mapping_mode,
-    #      llm_model=llm_model,
-    #      )
-    # llm_tag = llm_model.split("/")[-1] if llm_model and mapping_mode != MappingType.OO.value else "no_llm" 
-    # # llm_tag = llm_tag.replace(":120b","-120b")
-    # print(f"llm_tag: {llm_tag}")
-    # run_output_dir = f"{output_dir}/{model_name}/{mapping_mode}"
-    # if not os.path.exists(run_output_dir):
-    #     os.makedirs(run_output_dir)
-    # for tstudy in target_studies:
-    #     print(f"Running experiment for {source_study} -> {tstudy} with model: {model_name} and mapping mode: {mapping_mode}")
-    #     mapping_transformed = mapper.run_pipeline(
-    #         src_study=source_study,
-    #         tgt_study=tstudy,
-    #         mapping_mode=mapping_mode)        
-    #     csv_path = f'{run_output_dir}/{source_study}_{tstudy}_{model_name}+{llm_tag}_{mapping_mode}_full.csv'
-    #     # if not mapping_transformed.empty:
-    #     #     mapping_transformed = mapping_transformed[mapping_transformed["harmonization_status"].str.strip().str.lower() != "not applicable"]
-    #     mapping_transformed.insert(0, "member_study", tstudy)
-    #     mapping_transformed.to_csv(csv_path, index=False)
-    # tstudy_str = "_".join(target_studies)
+    omop_id_tracker = {} 
+    # llm_models_used = ["litellm/gpt-oss:120b","gemini-3.1-flash-lite","openrouter/deepseek/deepseek-v4-flash:exacto"]
+    # llm_model = "litellm/gpt-oss:120b" # running in openai with temp 0.5, top_p = 0.95 and thinking low
+    llm_model = "litellm/qwen3.8-g2"
+    # llm_model = "openai/gpt-oss-120b"
+    # llm_model = None
+    mapping_dict = {}  
+    omop_graph = None if mapping_mode == MappingType.NE.value else OmopGraphNX(csv_file_path=settings.concepts_file_path)
+    mapper = StudyMapper(
+         vector_db=vector_db,
+         vector_collection=collection_name,
+         embedding_model=embedding_model, 
+         omop_graph=omop_graph,
+         mapping_mode=mapping_mode,
+         llm_model=llm_model,
+         )
+    llm_tag = llm_model.split("/")[-1] if llm_model and mapping_mode != MappingType.OO.value else "no_llm" 
+    # llm_tag = llm_tag.replace(":120b","-120b")
+    print(f"llm_tag: {llm_tag}")
+    run_output_dir = f"{output_dir}/{model_name}/{mapping_mode}"
+    if not os.path.exists(run_output_dir):
+        os.makedirs(run_output_dir)
+    for tstudy in target_studies:
+        print(f"Running experiment for {source_study} -> {tstudy} with model: {model_name} and mapping mode: {mapping_mode}")
+        mapping_transformed = mapper.run_pipeline(
+            src_study=source_study,
+            tgt_study=tstudy,
+            mapping_mode=mapping_mode)        
+        csv_path = f'{run_output_dir}/{source_study}_{tstudy}_{model_name}+{llm_tag}_{mapping_mode}_full.csv'
+        # if not mapping_transformed.empty:
+        #     mapping_transformed = mapping_transformed[mapping_transformed["harmonization_status"].str.strip().str.lower() != "not applicable"]
+        mapping_transformed.insert(0, "member_study", tstudy)
+        mapping_transformed.to_csv(csv_path, index=False)
+    tstudy_str = "_".join(target_studies)
     
-    # for parent_study, members in parent_to_members.items():
-    #     if members:
-    #         concatenate_member_csvs_to_parent(
-    #             source_study=source_study,
-    #             parent_study=parent_study,
-    #             member_studies=members,
-    #             output_dir=run_output_dir,
-    #             model_name=model_name,
-    #             mapping_mode=mapping_mode,
-    #             llm=llm_tag
-    #         )
-    # combine_all_mappings_to_json(
-    #     source_study=source_study,
-    #     target_studies=target_studies,
-    #     output_dir=run_output_dir,
-    #     json_path=os.path.join(run_output_dir, f"{source_study}_{tstudy_str}_{model_name}+{llm_tag}_{mapping_mode}.json"),
-    #     model_name=model_name,
-    #     mapping_mode=mapping_mode,
-    #     llm_tag=llm_tag
-    # )
-    # print(f"Total time taken: {time.time() - start_time:.2f} seconds")
+    for parent_study, members in parent_to_members.items():
+        if members:
+            concatenate_member_csvs_to_parent(
+                source_study=source_study,
+                parent_study=parent_study,
+                member_studies=members,
+                output_dir=run_output_dir,
+                model_name=model_name,
+                mapping_mode=mapping_mode,
+                llm=llm_tag
+            )
+    combine_all_mappings_to_json(
+        source_study=source_study,
+        target_studies=target_studies,
+        output_dir=run_output_dir,
+        json_path=os.path.join(run_output_dir, f"{source_study}_{tstudy_str}_{model_name}+{llm_tag}_{mapping_mode}.json"),
+        model_name=model_name,
+        mapping_mode=mapping_mode,
+        llm_tag=llm_tag
+    )
+    print(f"Total time taken: {time.time() - start_time:.2f} seconds")

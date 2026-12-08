@@ -18,13 +18,17 @@ class Settings:
     FIREWORKS_API_KEY: str = field(default_factory=lambda: os.getenv("FIREWORKS_API_KEY"))
     FIREWORKS_BASE_URL: str = "https://api.fireworks.ai/inference/v1"
     LITELLM_BASE_URL: str = field(default_factory=lambda: os.getenv("LITELLM_BASE_URL", "https://litellm.k8s.semanticscience.org/v1"))
-    LITELLM_API_KEY: str = field(default_factory=lambda: os.getenv("LITELLM_API_KEY", "sk-noauth"))
+    LITELLM_API_KEY: str = field(default_factory=lambda: os.getenv("LITELLM_API_KEY", ""))
     OLLAMA_URL = "localhost:11434"
     CROSS_CATS: Set[str] = field(default_factory=lambda: {
         "measurement", "observation", "condition_occurrence", 
         "condition_era", "observation_period"
     })
     LLM_CACHE_DIR: str = field(default_factory=lambda: os.getenv("LLM_CACHE_DIR", ".llm_cache"))
+    # LLM output budget (reasoning + answer) and reasoning level. Both are part of
+    # the LLM cache key: changing either makes every pair call the LLM again.
+    LLM_MAX_TOKENS: int = 16384
+    LLM_REASONING_EFFORT: str = "xhigh"
     
     DEFAULT_GRAPH_DEPTH: int = 1 # additional cross-vocabulary depth is automatically added for concepts across vocabularies, but this is the default depth for all concepts
     

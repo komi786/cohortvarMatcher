@@ -192,8 +192,9 @@ data/studies_metadata.xlsx
 /data/Updated_Dictionaries_23_10_2026
 /docs
 /data/oxigraph
+/data/vocab
 /data/oxigraph_backup_0.4.0
-/analysis/adaptive_retrieval
+/analysis/retriever/cutoff_ablation/
 /tests
 /tests
 

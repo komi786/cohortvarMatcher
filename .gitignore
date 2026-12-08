@@ -198,18 +198,4 @@ data/studies_metadata.xlsx
 /tests
 /tests
 
-/data/output/embed_cache/
-/data/cross_mapping_used_in_article
-/extra
-/data/output/paper_results/original_gt
-/data/robustness_inputs
-/data/output/robustness
-
 graph_nx.pkl.gz
-CLAUDE.md
-.claude/
-CLAUDE.local.md
-/data/output/robustness_athena20260829
-/data/Updated_Dictionaries_08_12_2026
-/analysis/llm_pilot
-/data/output/others

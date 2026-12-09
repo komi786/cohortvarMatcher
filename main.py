@@ -14,6 +14,7 @@ from rdflib import Dataset
 from src.study_kg import generate_studies_kg
 from src.constraints import CategoryMapper
 from src.embed_model import get_model
+from src.sssom_export import write_sssom
 from src.omop_graph_nx import OmopGraphNX
 from src.config import settings
 from src.data_model import MappingType, EmbeddingType 
@@ -342,4 +343,11 @@ if __name__ == '__main__':
         mapping_mode=mapping_mode,
         llm_tag=llm_tag
     )
+    # SSSOM next to each pair CSV; member rows are already merged into their parent.
+    for tstudy in target_studies:
+        if tstudy in new_studies:
+            continue
+        csv_path = f'{run_output_dir}/{source_study}_{tstudy}_{model_name}+{llm_tag}_{mapping_mode}_full.csv'
+        if os.path.exists(csv_path):
+            write_sssom(csv_path, source_study, tstudy)
     print(f"Total time taken: {time.time() - start_time:.2f} seconds")

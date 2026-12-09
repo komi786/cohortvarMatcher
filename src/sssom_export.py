@@ -1,7 +1,8 @@
 """
 SSSOM export of a cross-study mapping CSV (the *_full.csv written by main.py).
 
-One SSSOM/TSV file per study pair, written next to the CSV. Subjects and objects
+One SSSOM/TSV and one SSSOM/RDF (Turtle) file per study pair, written next to
+the CSV. Subjects and objects
 are the data-element IRIs of the cohort graphs (utils.get_var_uri).
 
 predicate_id is the variable-level harmonization class, not the OMOP concept
@@ -22,12 +23,15 @@ Run on existing outputs without rerunning the pipeline:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
+from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, XSD
 
 from .utils import get_var_uri, normalize_text
 
@@ -35,6 +39,7 @@ CMEO = "https://w3id.org/CMEO/"
 TOOL = "CohortVarMatcher"
 TOOL_VERSION = "0.1.0"
 LICENSE_UNSPECIFIED = "https://w3id.org/sssom/license/unspecified"
+SSSOM = Namespace("https://w3id.org/sssom/")
 
 # KG-local IRIs until the terms get CMEO_ ids.
 PREDICATE = {
@@ -64,7 +69,14 @@ EXTENSIONS = [
     ("transformation_type", "transformation_type", CMEO + "transformation_type"),
     ("transformation_rule", "transformation_rule", CMEO + "transformation_rule"),
     ("harmonized_variable", "harmonized_variable", CMEO + "harmonized_variable"),
+    # input variables of a derived (computed) side, for that row's visit
+    ("subject_derivation_inputs", None, CMEO + "subject_derivation_inputs"),
+    ("object_derivation_inputs", None, CMEO + "object_derivation_inputs"),
 ]
+
+# extension slots whose values are CURIEs ('|'-separated), written as IRIs in RDF
+IRI_SLOTS = {"matching_step", "concept_relation",
+             "subject_derivation_inputs", "object_derivation_inputs"}
 
 COLUMNS = [
     "subject_id", "subject_label", "predicate_id", "predicate_modifier",
@@ -85,6 +97,11 @@ def _curie(study: str, var: str) -> str:
     """CURIE that expands to utils.get_var_uri(study, var)."""
     iri = str(get_var_uri(study, var))
     return f"{normalize_text(study)}:{iri[len(CMEO) + len(normalize_text(study)) + 1:]}"
+
+
+def _input_curies(study: str, names) -> str:
+    """'|'-joined variable names -> '|'-joined CURIEs of those variables."""
+    return "|".join(_curie(study, n) for n in _clean(names).split("|") if n)
 
 
 def _description(raw) -> str:
@@ -150,6 +167,8 @@ def to_sssom(df: pd.DataFrame, source_study: str, default_target: str) -> pd.Dat
         for slot, column, _ in EXTENSIONS:
             if column:
                 out[slot] = _clean(row.get(column))
+        out["subject_derivation_inputs"] = _input_curies(source_study, row.get("source_derivation_inputs"))
+        out["object_derivation_inputs"] = _input_curies(target_study, row.get("target_derivation_inputs"))
         rows.append(out)
     out_df = pd.DataFrame(rows, columns=COLUMNS).fillna("")
     if not out_df.empty:
@@ -157,7 +176,17 @@ def to_sssom(df: pd.DataFrame, source_study: str, default_target: str) -> pd.Dat
     return out_df
 
 
-def _metadata(mapping_set_id: str, studies: list[str]) -> str:
+def _prefixes(studies: list[str]) -> dict[str, str]:
+    prefixes = {
+        "cmeo": CMEO,
+        "semapv": "https://w3id.org/semapv/vocab/",
+        "skos": "http://www.w3.org/2004/02/skos/core#",
+    }
+    prefixes.update({normalize_text(s): f"{CMEO}{normalize_text(s)}/" for s in studies})
+    return prefixes
+
+
+def _metadata(mapping_set_id: str, prefixes: dict[str, str]) -> str:
     lines = [
         f"mapping_set_id: {mapping_set_id}",
         f"license: {LICENSE_UNSPECIFIED}",
@@ -165,19 +194,81 @@ def _metadata(mapping_set_id: str, studies: list[str]) -> str:
         f"mapping_tool_version: {TOOL_VERSION}",
         f"mapping_date: {date.today().isoformat()}",
         "curie_map:",
-        f"  cmeo: {CMEO}",
-        "  semapv: https://w3id.org/semapv/vocab/",
-        "  skos: http://www.w3.org/2004/02/skos/core#",
     ]
-    lines += [f"  {normalize_text(s)}: {CMEO}{normalize_text(s)}/" for s in studies]
+    lines += [f"  {k}: {v}" for k, v in prefixes.items()]
     lines.append("extension_definitions:")
     for slot, _, prop in EXTENSIONS:
         lines += [f"  - slot_name: {slot}", f"    property: {prop}"]
     return "".join(f"#{line}\n" for line in lines)
 
 
+def to_rdf(sssom: pd.DataFrame, mapping_set_id: str, prefixes: dict[str, str]) -> Graph:
+    """SSSOM/RDF in the shape sssom-py writes, plus what it drops.
+
+    Each mapping is an owl:Axiom record (annotatedSource/Property/Target) with a
+    stable IRI and its extension values. Positive mappings also get the direct
+    triple subject-predicate-object; negated ones never do.
+    """
+    g = Graph()
+    for k, v in {**prefixes, "sssom": str(SSSOM), "owl": str(OWL), "dcterms": str(DCTERMS)}.items():
+        g.bind(k, v)
+
+    def iri(curie: str) -> URIRef:
+        prefix, _, local = curie.partition(":")
+        return URIRef(prefixes[prefix] + local) if prefix in prefixes else URIRef(curie)
+
+    mset = URIRef(mapping_set_id)
+    g.add((mset, RDF.type, SSSOM.MappingSet))
+    g.add((mset, DCTERMS.license, URIRef(LICENSE_UNSPECIFIED)))
+    g.add((mset, DCTERMS.created, Literal(date.today().isoformat(), datatype=XSD.date)))
+    g.add((mset, SSSOM.mapping_tool, Literal(TOOL)))
+    g.add((mset, SSSOM.mapping_tool_version, Literal(TOOL_VERSION)))
+    for slot, _, prop in EXTENSIONS:
+        ext = BNode()
+        g.add((mset, SSSOM.extension_definitions, ext))
+        g.add((ext, RDF.type, SSSOM.ExtensionDefinition))
+        g.add((ext, SSSOM.slot_name, Literal(slot)))
+        g.add((ext, SSSOM.property, URIRef(prop)))
+
+    seen: dict[str, int] = {}
+    for row in sssom.to_dict(orient="records"):
+        subj, pred, obj = iri(row["subject_id"]), iri(row["predicate_id"]), iri(row["object_id"])
+        key = hashlib.sha1(f"{subj}|{pred}|{obj}".encode()).hexdigest()[:16]
+        seen[key] = seen.get(key, 0) + 1
+        rec = URIRef(f"{mapping_set_id}/mapping/{key}" + (f"_{seen[key]}" if seen[key] > 1 else ""))
+        g.add((mset, SSSOM.mappings, rec))
+        g.add((rec, RDF.type, OWL.Axiom))
+        g.add((rec, OWL.annotatedSource, subj))
+        g.add((rec, OWL.annotatedProperty, pred))
+        g.add((rec, OWL.annotatedTarget, obj))
+        if row["predicate_modifier"] == "Not":
+            g.add((rec, SSSOM.predicate_modifier, SSSOM.NegatedPredicate))
+        else:
+            g.add((subj, pred, obj))
+        g.add((rec, SSSOM.mapping_justification, iri(row["mapping_justification"])))
+        g.add((rec, SSSOM.subject_source, iri(row["subject_source"])))
+        g.add((rec, SSSOM.object_source, iri(row["object_source"])))
+        for slot in ("subject_label", "object_label", "similarity_measure", "mapping_cardinality"):
+            if row[slot]:
+                g.add((rec, SSSOM[slot], Literal(row[slot])))
+        if row["similarity_score"]:
+            g.add((rec, SSSOM.similarity_score, Literal(float(row["similarity_score"]), datatype=XSD.double)))
+        if row["comment"]:
+            g.add((rec, RDFS.comment, Literal(row["comment"])))
+        for slot, _, prop in EXTENSIONS:
+            value = row[slot]
+            if not value:
+                continue
+            if slot in IRI_SLOTS:
+                for part in value.split("|"):
+                    g.add((rec, URIRef(prop), iri(part)))
+            else:
+                g.add((rec, URIRef(prop), Literal(value)))
+    return g
+
+
 def write_sssom(csv_path: str | Path, source_study: str, target_study: str) -> Path | None:
-    """Write <csv stem minus _full>.sssom.tsv next to the CSV; return its path."""
+    """Write <csv stem minus _full>.sssom.tsv and .sssom.ttl next to the CSV; return the TSV path."""
     csv_path = Path(csv_path)
     df = pd.read_csv(csv_path)
     sssom = to_sssom(df, source_study, target_study)
@@ -186,11 +277,14 @@ def write_sssom(csv_path: str | Path, source_study: str, target_study: str) -> P
     studies = [source_study] + sorted(
         {_clean(s) for s in df.get("member_study", pd.Series([target_study]))} - {""} or {target_study}
     )
+    prefixes = _prefixes(studies)
     stem = csv_path.stem.removesuffix("_full")
+    mapping_set_id = f"{CMEO}mapping_set/{stem}"
     out = csv_path.with_name(f"{stem}.sssom.tsv")
     with open(out, "w", encoding="utf-8") as f:
-        f.write(_metadata(f"{CMEO}mapping_set/{stem}", studies))
+        f.write(_metadata(mapping_set_id, prefixes))
         sssom.to_csv(f, sep="\t", index=False)
+    to_rdf(sssom, mapping_set_id, prefixes).serialize(out.with_suffix(".ttl"), format="turtle")
     return out
 
 

@@ -363,6 +363,9 @@ def process_variables_metadata_file(file_path: str, cohort_name: str, eda_file_p
     data = read_dictionary(file_path)
     if data is None:
         return None, None
+    if "variablename" not in data.columns:
+        print(f"Skipping {file_path}: no VARIABLENAME column, not a data dictionary")
+        return None, None
     cohort_id = normalize_text(cohort_name)
     cohort_uri = get_study_uri(cohort_id)
     cohort_graph = URIRef(CMEO + f"graph/{cohort_id}")

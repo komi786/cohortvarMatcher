@@ -14,6 +14,7 @@ from rdflib import Dataset
 from src.study_kg import generate_studies_kg
 from src.constraints import CategoryMapper
 from src.embed_model import get_model
+from src.sssom_export import write_sssom
 from src.omop_graph_nx import OmopGraphNX
 from src.config import settings
 from src.data_model import MappingType, EmbeddingType 
@@ -111,60 +112,12 @@ def combine_all_mappings_to_json(source_study, target_studies, output_dir, json_
             src_var = str(row["source"]).strip()
             if not src_var:
                 continue
-            entry = {"target_study": target, **{k: v for k, v in row.items() if k != "source"}}
+            entry = {k: v for k, v in row.items() if k != "source"}
             mappings.setdefault(src_var, []).append(entry)
     final_json = {k: {"from": source_study, "mappings": v} for k, v in mappings.items()}
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(final_json, f, indent=2, ensure_ascii=False, default=str)
     # print(f"✅ saved {len(final_json)} source vars → {json_path}")
-
-def concatenate_member_csvs_to_parent(
-    source_study: str,
-    parent_study: str,
-    member_studies: list,
-    output_dir: str,
-    model_name: str,
-    mapping_mode: str,
-    llm:str
-):
-    """
-    Concatenate member study CSVs into the parent study CSV.
-    Each row keeps its 'member_study' column (the study whose dictionary holds
-    the target variable), so rows from the parent and from each member stay
-    distinguishable: a variable name can occur in both. The JSON's
-    'target_study' stays the parent.
-    """
-    parent_csv_path = f'{output_dir}/{source_study}_{parent_study}_{model_name}+{llm}_{mapping_mode}_full.csv'
-    
-    if not os.path.exists(parent_csv_path):
-        print(f"⚠️ Parent CSV not found: {parent_csv_path}")
-        return
-    
-    # Load parent CSV and add origin column
-    parent_df = pd.read_csv(parent_csv_path)
-
-    dfs_to_concat = [parent_df]
-    
-    # Load and append each member study CSV
-    for member in member_studies:
-        member_csv_path = f'{output_dir}/{source_study}_{member}_{model_name}+{llm}_{mapping_mode}_full.csv'
-        
-        if os.path.exists(member_csv_path):
-            member_df = pd.read_csv(member_csv_path)
-            dfs_to_concat.append(member_df)
-            # print(f"  📎 Appending {member} ({len(member_df)} rows) to {parent_study}")
-            # delete memeber csv after appending
-            os.remove(member_csv_path)
-            # print(f"    🗑️ Deleted member CSV: {member_csv_path}")
-        # else:
-        #     print(f"  ⚠️ Member CSV not found: {member_csv_path}")
-    
-    # Concatenate all DataFrames
-    if len(dfs_to_concat) > 1:
-        combined_df = pd.concat(dfs_to_concat, ignore_index=True)
-        # Save back to parent CSV (overwrites with combined data)
-        combined_df.to_csv(parent_csv_path, encoding='utf-8',index=False)
-        # print(f"✅ Combined {len(dfs_to_concat)} CSVs into {parent_study}: {len(combined_df)} total rows")
 
 def load_study_variables(cohort_dir: str, study_name: str) -> list:
     """Read a study's full variable list straight from its data dictionary.
@@ -318,21 +271,11 @@ if __name__ == '__main__':
         csv_path = f'{run_output_dir}/{source_study}_{tstudy}_{model_name}+{llm_tag}_{mapping_mode}_full.csv'
         # if not mapping_transformed.empty:
         #     mapping_transformed = mapping_transformed[mapping_transformed["harmonization_status"].str.strip().str.lower() != "not applicable"]
-        mapping_transformed.insert(0, "member_study", tstudy)
+        mapping_transformed.insert(0, "source_study", source_study)
+        mapping_transformed.insert(1, "target_study", tstudy)
         mapping_transformed.to_csv(csv_path, index=False)
     tstudy_str = "_".join(target_studies)
     
-    for parent_study, members in parent_to_members.items():
-        if members:
-            concatenate_member_csvs_to_parent(
-                source_study=source_study,
-                parent_study=parent_study,
-                member_studies=members,
-                output_dir=run_output_dir,
-                model_name=model_name,
-                mapping_mode=mapping_mode,
-                llm=llm_tag
-            )
     combine_all_mappings_to_json(
         source_study=source_study,
         target_studies=target_studies,
@@ -342,4 +285,9 @@ if __name__ == '__main__':
         mapping_mode=mapping_mode,
         llm_tag=llm_tag
     )
+    # SSSOM next to each pair CSV, member studies included.
+    for tstudy in target_studies:
+        csv_path = f'{run_output_dir}/{source_study}_{tstudy}_{model_name}+{llm_tag}_{mapping_mode}_full.csv'
+        if os.path.exists(csv_path):
+            write_sssom(csv_path, source_study, tstudy)
     print(f"Total time taken: {time.time() - start_time:.2f} seconds")

@@ -49,7 +49,8 @@ class Settings:
         "unit": "ucum:kg/m2",
         "required_omops": [3036277, 3025315],  #  Body Height, Body Weight
         "category": "measurement",
-        "data_type": "continuous_variable"
+        "data_type": "continuous_variable",
+        "formula": "BMI = weight(kg) / height(m)^2"
     },
     {
         "name": "eGFR_CG",
@@ -57,9 +58,11 @@ class Settings:
         "code": "snomed:1556501000000100",
         "label": "Estimated creatinine clearance calculated using actual body weight Cockcroft-Gault formula",
         "unit": "ucum:ml/min",
-        "required_omops": [3036277, 3025315, 3022304, 46235213,4324383],  # Height, Weight,  Age/Gender proxy, Creatinine
+        "required_omops": [3025315, 3022304, 46235213, 3016723],  # Weight, Age, Sex assigned at birth, Serum creatinine
+        "fixed_inputs": [46235213],  # inputs that do not change over time: reused at every visit
         "category": "measurement",
-        "data_type": "continuous_variable"
+        "data_type": "continuous_variable",
+        "formula": "CrCl = (140 - Age) * weight(kg) * 0.85[F] / (72 * Scr(mg/dL))"
     },
     {
         "name": "eGFR_CKD_EPI", # 2021 CKD-EPI is race-free
@@ -67,21 +70,11 @@ class Settings:
         "code": "snomed:1011481000000105",
         "label": "eGFR (estimated glomerular filtration rate) using creatinine Chronic Kidney Disease Epidemiology Collaboration equation per 1.73 square metres",
         "unit": "ucum:mL/min/{1.73_m2}",
-        "required_omops": [3025315, 3016723, 3022304, 46235213],  # Weight, Serum creatinine, Age, Sex/Gender proxy
+        "required_omops": [3016723, 3022304, 46235213],  # Serum creatinine, Age, Sex assigned at birth
+        "fixed_inputs": [46235213],
         "category": "measurement",
         "data_type": "continuous_variable",
         "formula": "CKD-EPI 2021 race-free: 142*min(Scr/k,1)^a*max(Scr/k,1)^-1.200*0.9938^Age*1.012[F] ; k=0.7[F]/0.9[M], a=-0.241[F]/-0.302[M]"
-    },
-    {
-        "name": "eGFR_MDRD",
-        "omop_id": 46236952,
-        "code": "loinc:77147-7",
-        "label": "Glomerular filtration rate [Volume Rate/Area] in Serum, Plasma or Blood by Creatinine-based formula (MDRD)/1.73 sq M",
-        "unit": "ucum:mL/min/{1.73_m2}",
-        "required_omops": [4324383, 3022304, 46235213],        # Creatinine, Age, Sex assigned at birth
-        "category": "measurement",
-        "data_type": "continuous_variable",
-        "formula": "175 * Scr^-1.154 * Age^-0.203 * 0.742[F] * 1.212[Black]"
     },
     {
         "name": "MAP",
@@ -92,7 +85,10 @@ class Settings:
         "required_omops": [4152194, 4154790],                 # SBP, DBP
         "category": "measurement",
         "data_type": "continuous_variable",
-        "formula": "MAP = DBP + (SBP - DBP)/3"
+        "formula": "MAP = DBP + (SBP - DBP)/3",
+        # when several variables qualify for one input at a visit, keep these:
+        # lying SBP (SNOMED 407556006), lying DBP (SNOMED 407557002)
+        "preferred_input_omops": [4248525, 4236281]
     },
     {
         "name": "Pulse_Pressure",
@@ -103,7 +99,10 @@ class Settings:
         "required_omops": [4152194, 4154790],                 # SBP, DBP
         "category": "measurement",
         "data_type": "continuous_variable",
-        "formula": "PP = SBP - DBP"
+        "formula": "PP = SBP - DBP",
+        # when several variables qualify for one input at a visit, keep these:
+        # lying SBP (SNOMED 407556006), lying DBP (SNOMED 407557002)
+        "preferred_input_omops": [4248525, 4236281]
     },
     {
         "name": "Body_Surface_Area_m2",
@@ -184,6 +183,7 @@ class Settings:
             4083587,  # Date of birth
             4231970,  # Date of visit
         ],
+        "fixed_inputs": [4083587],
         "category": "measurement",
         "data_type": "continuous_variable",
         "formula": "completed calendar years between date of birth and baseline date",

@@ -139,7 +139,7 @@ def to_sssom(df: pd.DataFrame, source_study: str, default_target: str) -> pd.Dat
     rows = []
     for row in df.to_dict(orient="records"):
         status = _clean(row.get("harmonization_status")).lower()
-        target_study = _clean(row.get("member_study")) or default_target
+        target_study = _clean(row.get("target_study")) or default_target
         if status in PREDICATE:
             predicate, modifier = PREDICATE[status], ""
         elif status == "not applicable":
@@ -275,7 +275,7 @@ def write_sssom(csv_path: str | Path, source_study: str, target_study: str) -> P
     if sssom.empty:
         return None
     studies = [source_study] + sorted(
-        {_clean(s) for s in df.get("member_study", pd.Series([target_study]))} - {""} or {target_study}
+        {_clean(s) for s in df.get("target_study", pd.Series([target_study]))} - {""} or {target_study}
     )
     prefixes = _prefixes(studies)
     stem = csv_path.stem.removesuffix("_full")

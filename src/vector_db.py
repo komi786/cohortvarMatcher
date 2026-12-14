@@ -20,7 +20,9 @@ from .utils import (
     load_dictionary,
     get_embedding_model, 
     clean_label_remove_temporal_context,
-    split_categories
+    split_categories,
+    parse_joined_string,
+    has_real_value,
 )
 
 # Thread lock for Qdrant client (httpx is not thread-safe)
@@ -156,15 +158,29 @@ def embedding_text(parts: List[str]) -> str:
 
 
 def embedding_parts(parts: List[str]) -> List[str]:
-    """Parts for MaxSim, built the same way on index and query side: split '|'
-    lists, drop quotes, lowercase, drop exact repeats (kept in order)."""
-    flat = []
-    for p in parts:
-        if p is None or (not isinstance(p, str) and pd.isna(p)):
-            continue
-        flat.extend(str(p).split("|"))
-    flat = [x.strip().strip('"').strip().lower() for x in flat]
+    """Parts for MaxSim, built the same way on index and query side: one part per
+    label or concept name (never split here: a concept name may contain '|', e.g.
+    LOINC "component | system | method"), quotes dropped, lowercase, exact repeats
+    dropped (kept in order). Lists of concepts are split by the caller, one name per
+    code (context_concept_names on the index side, the knowledge graph on the query side)."""
+    flat = [str(p).strip().strip('"').strip().lower() for p in parts
+            if p is not None and (isinstance(p, str) or not pd.isna(p))]
     return list(dict.fromkeys(x for x in flat if x))
+
+
+def context_concept_names(row: Dict[str, Any]) -> List[str]:
+    """Additional context concept names, one per concept, as the knowledge graph stores
+    them (variables_kg.additional_concepts): names parsed with parse_joined_string, codes
+    and OMOP ids split on '|'; left out when the three lists differ in length."""
+    names = row.get('additional context concept name', '')
+    codes = row.get('additional context concept code', '')
+    ids = row.get('additional context omop id', '')
+    if not (has_real_value(names) and has_real_value(codes) and has_real_value(ids)):
+        return []
+    names = parse_joined_string(str(names).strip().lower())
+    if not len(names) == len(str(codes).split("|")) == len(str(ids).split("|")):
+        return []
+    return [n for n in names if n and n != "na"]
 
 
 def symmetric_maxsim(q: np.ndarray, d: np.ndarray) -> float:
@@ -191,7 +207,7 @@ def get_csv_text(row: Dict[str, Any], embedding_mode: str = EmbeddingType.ED.val
     var_label = row.get('variable label', row.get('variable name', '')).strip().lower() 
     var_label = clean_label_remove_temporal_context(var_label)
     var_concept = row.get('variable concept name', '').strip().lower() if pd.notna(row.get('variable concept name', '')) else None
-    additional_context = row.get('additional context concept name', '').strip().lower() if pd.notna(row.get('additional context concept name', '')) else None
+    contexts = context_concept_names(row)
     
     # Extract categories as list (not just a set)
     categories_list = extract_field_values(row, 'categorical value concept name', None)
@@ -200,11 +216,11 @@ def get_csv_text(row: Dict[str, Any], embedding_mode: str = EmbeddingType.ED.val
     # the same way NeuroSymbolicMatcher._vector_query builds the query.
     embed_label = clean_label_for_embedding(row.get('variable label', row.get('variable name', '')))
     if embedding_mode == EmbeddingType.EH.value:
-        parts = [embed_label, var_concept, additional_context]
+        parts = [embed_label, var_concept, *contexts]
 
     elif embedding_mode == EmbeddingType.EC.value:
         if var_concept and str(var_concept).strip():
-            parts = [var_concept, additional_context]
+            parts = [var_concept, *contexts]
         else:
             parts = [embed_label]
                 

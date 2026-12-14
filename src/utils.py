@@ -40,8 +40,9 @@ _BASELINE_TO_VISIT_RE = re.compile(
 
 _TEMPORAL_CONTEXT_RE = re.compile(
     r'(?:'
-      # Pattern A: 'at <temporal-expression>' (with optional double-stamp)
-      r'\s*(?:at\s+)?at\s+(?:'
+      # Pattern A: 'at <temporal-expression>' (with optional double-stamp). \b: "at" must be a
+      # word, not the end of one ("lat at visit month 18" must not lose "at" from "lat").
+      r'\s*\b(?:at\s+)?\bat\s+(?:'
         r'baseline\s*(?:visit)?'
         r'|randomization'
         r'|end\s+of\s+study'

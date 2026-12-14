@@ -210,7 +210,7 @@ if __name__ == '__main__':
     
     data_dir = PROJECT_ROOT / "data"
 
-    cohort_file_path = f"{data_dir}/Updated_Dictionaries_08_12_2026"
+    cohort_file_path = f"{data_dir}/Updated_Dictionaries_13_12_2026"
     cohorts_metadata_file = f"{data_dir}/studies_metadata.xlsx"
     output_dir = f"{data_dir}/output/cross_mapping"
 

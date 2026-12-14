@@ -156,10 +156,13 @@ class SPARQLQueryBuilder:
         (SAMPLE(?_unit_label)    AS ?unit_label)
         (SAMPLE(?_unit_omop_id)  AS ?unit_omop_id)
         (SAMPLE(?_data_type_val) AS ?data_type_val)
-        (MAX(?_min_v)            AS ?min_val)
-        (MAX(?_max_v)            AS ?max_val)
-        (MAX(?_q1_v)             AS ?q1_val)
-        (MAX(?_q3_v)             AS ?q3_val)
+        # SAMPLE, not MAX: on Oxigraph >= 0.4.7 MAX returns nothing when any row
+        # of the group has the value unbound, while SAMPLE skips unbound rows.
+        # Each statistic has one value per data element, so nothing else changes.
+        (SAMPLE(?_min_v)         AS ?min_val)
+        (SAMPLE(?_max_v)         AS ?max_val)
+        (SAMPLE(?_q1_v)          AS ?q1_val)
+        (SAMPLE(?_q3_v)          AS ?q3_val)
         # COALESCE: on Oxigraph >= 0.4.7 one unbound value (e.g. a category with
         # no OMOP code) blanks the whole GROUP_CONCAT for the variable. The ""
         # parts it leaves are skipped by the parser (_split_labels / _split_ids).

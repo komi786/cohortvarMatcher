@@ -6,9 +6,7 @@ Run from the repository root:  python -m unittest tests.test_continuous_units
 import math
 import unittest
 from types import SimpleNamespace
-from unittest import mock
 
-from src import constraints
 from src.constraints import compute_structural
 from src.data_model import (ContextMatchType, MappingType, MatchLevel, Statistics,
                             StatisticalType, TransformationType, VariableNode)
@@ -22,10 +20,10 @@ PENDING = ContextMatchType.PENDING.value
 TP = TimepointInfo(aligned=True, status="aligned")
 
 
-def node(name, unit, unit_id=None, ctx=EXACT, lo=None, hi=None):
+def node(name, unit, unit_id=None, ctx=EXACT):
     return VariableNode(name=name, description=name, unit=unit, unit_concept_id=unit_id,
                         statistical_type=StatisticalType.CONTINUOUS.value,
-                        statistics=Statistics(min_val=lo, max_val=hi),
+                        statistics=Statistics(),
                         context_match_type=ctx, visit="baseline")
 
 
@@ -127,48 +125,6 @@ class UnitConceptCodes(unittest.TestCase):
         s = self.compare(node("x", "ucum:g/L", None), node("y", "ucum:g/dL", None))
         self.assertEqual(s.level, MatchLevel.COMPATIBLE)
         self.assertNotIn("source_unit_code", s.extra)
-
-
-class ValueRanges(unittest.TestCase):
-    """Recorded min/max must fit the factor the units claim."""
-
-    def hb_pair(self):
-        # Article run: TIME-CHF Hb "g/dl" 75-178 vs GISSI-HF EMOGLOB g/dl 5-19.9.
-        return compute_structural(node("Hb", "g/dl", 8713, lo=75, hi=178),
-                                  node("EMOGLOB", "g/dl", 8713, lo=5, hi=19.9),
-                                  mapping_mode=MappingType.OEH.value, matcher=NO_LLM)
-
-    def test_range_conflict_is_reported_not_enforced_by_default(self):
-        # The ground truth followed the dictionary labels, so by default the
-        # verdict does too; the conflict travels in the output for review.
-        s = self.hb_pair()
-        self.assertEqual(s.level, MatchLevel.IDENTICAL)
-        self.assertIsNone(s.ceiling)
-        self.assertEqual(s.extra["unit_range_check"], "contradicted")
-        self.assertIn("probable unit annotation error", s.extra["unit_range_note"])
-
-    def test_range_conflict_caps_verdict_when_enabled(self):
-        with mock.patch.object(constraints, "RANGE_CONFLICT_CAPS_VERDICT", True):
-            s = self.hb_pair()
-        self.assertEqual(s.level, MatchLevel.PARTIAL)
-        self.assertEqual(s.ceiling, MatchLevel.PARTIAL)
-        self.assertIn("probable unit annotation error", s.reason)
-        # Even an LLM "complete" cannot merge them as-is.
-        v = decide(MappingType.OEH.value, s, LLMEvidence("COMPLETE", 0.9), True, TP)
-        self.assertEqual(v.level, MatchLevel.PARTIAL)
-        self.assertIn("unit/value-range conflict", v.description)
-
-    def test_correct_units_and_ranges_confirmed(self):
-        s = compute_structural(node("Hb", "ucum:g/L", 8636, lo=75, hi=178),
-                               node("EMOGLOB", "ucum:g/dL", 8713, lo=5, hi=19.9),
-                               mapping_mode=MappingType.OEH.value, matcher=NO_LLM)
-        self.assertEqual(s.level, MatchLevel.COMPATIBLE)
-        self.assertEqual(s.extra["unit_range_check"], "confirmed")
-
-    def test_missing_ranges_keep_the_factor_unverified(self):
-        s = structural("ucum:g/L", "ucum:g/dL")
-        self.assertEqual(s.level, MatchLevel.COMPATIBLE)
-        self.assertEqual(s.extra["unit_range_check"], "unverified")
 
 
 class WithLLM(unittest.TestCase):

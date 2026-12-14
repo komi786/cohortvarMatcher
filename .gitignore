@@ -195,8 +195,6 @@ data/studies_metadata.xlsx
 /data/vocab
 /data/oxigraph_backup_0.4.0
 /analysis/retriever/cutoff_ablation/
-/tests
-/tests
 
 graph_nx.pkl.gz
 /data/output/others

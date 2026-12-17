@@ -31,7 +31,7 @@ MODEL_MAP = {
     "bmretriever-7b":   "BMRetriever/BMRetriever-7B",
     # --- General-purpose models ---
     "qwen3-0.6b":    "Qwen/Qwen3-Embedding-0.6B", 
-    "qwen3-8b" :  "accounts/fireworks/models/qwen3-embedding-8b", #"qwen3-embedding:8b" ,
+    "qwen3-8b":   "qwen3-embedding:8b",  # Ollama tag (OLLAMA_MODELS); Q4 quantized
     "gemma": "google/embeddinggemma-300m",
     "nomic":"nomic-ai/nomic-embed-text-v2-moe",
     "e5":       "intfloat/e5-large-v2", 
